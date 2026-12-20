@@ -1,7 +1,7 @@
 # SenrenBanka Custom Mode — 项目交接文档 (`PROJECT_HANDOFF.md`)
 
 > **最后更新**：2026-12-20  
-> **当前版本**：`0.5.4`（阶段 5-4 实时剧情预览、模拟运行与调试器已完成；准备进入阶段 5-5 整合与交付）  
+> **当前版本**：`0.5.5`（阶段 5-5 最终整合、全面 QA 与正式交付已完成）  
 > **目标游戏**：Steam 正版《千恋＊万花》（AppID `1144400`，含官方补丁）  
 > **新对话接手顺序**：先读本文件与 [`CHANGELOG.md`](./CHANGELOG.md)，再核对实际源码、测试日志与 `git status`。
 
@@ -18,13 +18,13 @@
 
 ## 2. 当前配置与备份状态
 
-- **MOD 启用状态**：静默启用（`senrenbanka.cfu` 中 `startup=` 指向 `D:/Projects/Senrenbanka/SenrenBankaCustomMod/bootstrap/startup.tjs`，未开启 `forcelog`/`logerror`）。
+- **MOD 启用状态**：静默启用（`senrenbanka.cfu` 中 `startup=` 指向 `SenrenBankaCustomMod/bootstrap/startup.tjs`，未开启 `forcelog`/`logerror`）。
 - **原始配置备份**：
   - `SenrenBankaCustomMod/config/senrenbanka.cfu.orig`（SHA-256：`C1E924F89CFDB91EE242E02C02B9DCB97B6B5AF37C1FC597D3B78A02CD40D028`）
   - `SenrenBankaCustomMod/config/senrenbanka.cfu.orig.sha256`
   - `diagnostics/backup/senrenbanka.cfu.bak`（SHA-256 与 `.orig` 一致）
-- **一键脚本**：`enable_mod.ps1`（启用）、`disable_mod.ps1`（还原 `.orig` 并校验 SHA-256）。
-- **MOD 配置文件**：`SenrenBankaCustomMod/config/mod.json`（`hotkey: F9`、`enableTitleButton: true`、`mods[0].entry: scripts/main.tjs`，注意其 `version` 字段目前仍为 `0.3.0`）。
+- **统一脚本**：`start_editor.ps1`、`stop_editor.ps1`、`start_game.ps1`（`Normal`/`PreviewBridge`）、`enable_mod.ps1`（启用）、`disable_mod.ps1`（还原 `.orig` 并校验 SHA-256）。
+- **MOD 配置文件**：`SenrenBankaCustomMod/config/mod.json`（`hotkey: F9`、`enableTitleButton: true`、`mods[0].entry: scripts/main.tjs`、`version: "0.5.5"`）。
 
 ## 3. 禁止修改的原版文件与目录
 
@@ -40,7 +40,10 @@ D:\Projects\Senrenbanka/
 ├── PROJECT_HANDOFF.md
 ├── CHANGELOG.md
 ├── .gitignore
+├── start_editor.ps1 / stop_editor.ps1 / start_game.ps1
 ├── enable_mod.ps1 / disable_mod.ps1
+├── tools/
+│   └── build_release_package.py             # 干净可交付包构建与安全审计 (SenrenBankaCustomMod_0.5.5/)
 ├── docs/                                    # 阶段报告与 STORY_SCHEMA.md
 │   ├── COMPATIBILITY_REPORT.md
 │   ├── RUNTIME_API_REPORT.md
@@ -59,8 +62,9 @@ D:\Projects\Senrenbanka/
 │   ├── STAGE5_STEP1_REPORT.md
 │   ├── STAGE5_STEP2_REPORT.md
 │   ├── STAGE5_STEP3_REPORT.md
-│   └── STAGE5_STEP4_REPORT.md
-├── editor/                                  # 阶段 5 Web 可视化剧情编辑器 (v0.5.4)
+│   ├── STAGE5_STEP4_REPORT.md
+│   └── STAGE5_STEP5_REPORT.md
+├── editor/                                  # 阶段 5 Web 可视化剧情编辑器 (v0.5.5)
 │   ├── server/                              # 本地服务 + KiriKiriZ 预览桥接 + Steam 实机测试运行器
 │   ├── frontend/                            # 节点画布 + 三栏素材工作室 + 16:9 模拟预览与调试器
 │   ├── schemas/                             # story.schema.json / story_editor.schema.json
@@ -118,6 +122,7 @@ D:\Projects\Senrenbanka/
 - **阶段 5-2（Web 可视化剧情节点编辑器，`0.5.2`）**：建立无 DOM 纯 JS `graph_model.js` 与 `history.js`（4 级 Runtime↔Editor 对账、抗重排、拖动事务合并与双文件脏状态追踪）；升级 SVG 贝塞尔连线画布（16 类节点卡片、端口吸附校验、框选多选、缩放平移、适应全部、自动排列、Minimap、引用影响删除保护）；升级全结构化 `choice`/`if` 条件与变量编辑器及双向 JSON 编辑器；新增 `duplicate`/`delete` API（保护 `demo`）；通过 27 项自动测试、20 步真实浏览器验证及 Steam 实机 24+19+4 测试。
 - **阶段 5-3（原版素材浏览器与节点绑定系统，`0.5.3`）**：完成 623 条原版数据库审计与分页/排序/中/日/ID 别名检索 API、15 名角色四级关联浏览、隔离收藏与最近使用存储（`editor/data/` gitignore）；实现受控 KiriKiriZ 运行时预览桥接（`AssetPreviewBridge.tjs` + `preview_bridge.py`，支持真实 32-bit RGBA 透明立绘/背景/CG 渲染与 BGM/SE/Voice 试听，严格 HTTP `422` 拦截 `metadata_only`）；上线三栏素材工作室模态框与画布拖拽绑定；通过 39 项自动测试、18 步真实浏览器实测（0 控制台错误）及 Steam 实机 `7+24+19` 验证。
 - **阶段 5-4（实时剧情预览、模拟运行与调试器，`0.5.4`）**：建立无 DOM `preview_state.js`/`preview_engine.js`（1:1 对齐 `StoryEngine.tjs`/`VariableManager.tjs`，支持 16 指令、任意节点启动、单步/回退/断点/循环防护与错误字段定位）；实现 16:9 模拟舞台渲染器、四标签调试器（变量/轨迹/断点/错误与 Steam 报告）及受控 Steam 实机测试运行器（`steam_test_runner.py`，独立 `_steam_preview_*` 副本、`steam://rungameid/1144400` 启动、强制清理与配置还原）；断点隔离存 `story.editor.json`；通过 49 项自动测试、16 步真实浏览器验证及 Steam 双路线实机与 `24+19` 回归测试。
+- **阶段 5-5（最终整合、全面 QA 与正式交付，`0.5.5`）**：消除全部运行时/后端/脚本硬编码个人路径（`System.getArgument("-startup")` 动态 `modRoot` + 注册表/`libraryfolders.vdf` 只读探测 + 按工作区哈希与 PID 隔离唯一 IPC 目录 + 陈旧 IPC 与 `atexit` 自动清理 + 强制回环监听）；上线 `start_editor.ps1` / `stop_editor.ps1` / `start_game.ps1` 与 `tools/build_release_package.py`（产出经自检的干净 `SenrenBankaCustomMod_0.5.5/`）；完成 54 项自动化测试、在线桥接浏览器全流程 QA（19/20 PASS + 宿主机代删 QA 副本，0 控制台错误）、Steam 存档/重启/回归/集成（66/66 PASS）、Steam 测试运行器双路线与正常 `startup.tjs` 启动验证。
 
 ## 6. 核心模块与真实公共接口
 
@@ -170,6 +175,8 @@ D:\Projects\Senrenbanka/
 
 | 测试套 | 日志路径 | 结果 |
 | :--- | :--- | :--- |
+| 阶段 5-5 自动化综合测试（3 JS + 5 Python 套） | `editor/tests/stage5_step5_test.log` | **54/54 PASS** |
+| 阶段 5-5 受控 Steam 实机测试运行器（双路线） | `SenrenBankaCustomMod/diagnostics/stage5_step5_steam_runner.log` | **2/2 `EXITED_CLEANLY`**（全自动清理） |
 | 阶段 5-4 自动化综合测试（3 JS + 4 Python 套） | `editor/tests/stage5_step4_test.log` | **49/49 PASS** |
 | 阶段 5-4 受控 Steam 实机测试运行器（双路线） | `SenrenBankaCustomMod/diagnostics/stage5_step4_steam_runner.log` | **2/2 EXITED_CLEANLY**（全自动清理） |
 | 阶段 5-3 Node.js 素材绑定单元测试 | `editor/tests/stage5_step3_test.log` | **4/4 PASS** |
@@ -201,10 +208,10 @@ D:\Projects\Senrenbanka/
 5. `StoryEngine.selectChoice` 中选项 `set` 数组尚未支持 `valueVar`/`valueScope`。
 6. ~~`CharacterManager.tjs` 双倍空行~~（已在阶段 4-5 清理）；`action: "move"` 动画未实现。
 7. `OriginalAudioPreview.tjs` 为阶段 4-2 遗留模块，主程序不再加载。
-8. 部分脚本存在硬编码路径（`d:/Projects/Senrenbanka/...`、`C:\Users\yexo\...`）。
-9. `config/mod.json` 与 `bootstrap/startup.tjs` 部分版本号仍停留在 `0.3.0`。
+8. ~~部分脚本存在硬编码路径~~（已在阶段 5-5 全部清除，改用动态根目录与注册表/环境变量探测）。
+9. ~~`config/mod.json` 与 `bootstrap/startup.tjs` 部分版本号仍停留在 `0.3.0`~~（已在阶段 5-5 全部统一至 `0.5.5`）。
 10. `diagnostics/results/baseline_files.json` 记录的 `cfu.sha256` 是启用 MOD 态而非原始 `.orig`（还原请以 `disable_mod.ps1` + `senrenbanka.cfu.orig` 为准）。
 
 ## 11. 下一阶段任务
 
-- **阶段 5-5 / 阶段 6**：编辑器全流程整合与完整原创剧情 Demo。
+- **阶段 6（可选扩展）**：使用现有完整工具链创作更长篇幅的多章节原创剧情包（无需修改底层引擎或编辑器）。

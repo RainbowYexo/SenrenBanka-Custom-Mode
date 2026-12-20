@@ -7,11 +7,14 @@ Strictly blocks `metadata_only` assets with PreviewBlockedError (HTTP 422).
 """
 from __future__ import annotations
 
+import atexit
 import io
 import json
 import os
+import re
 import shutil
 import struct
+import tempfile
 import threading
 import time
 import uuid
@@ -368,7 +371,87 @@ def shutdown_bridge() -> dict[str, Any]:
     return {"ok": bool(resp.get("ok")), "wasOnline": True}
 
 
+def _is_pid_running(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        try:
+            import ctypes
+
+            kernel32 = ctypes.windll.kernel32
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+            if not handle:
+                return False
+            try:
+                exit_code = ctypes.c_ulong()
+                if kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                    return exit_code.value == 259  # STILL_ACTIVE
+                return True
+            finally:
+                kernel32.CloseHandle(handle)
+        except Exception:
+            return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def cleanup_stale_ipc_dirs(max_age_sec: float = 3600.0) -> int:
+    """Remove abandoned SenrenBankaEditorPreview* temp directories safely."""
+    removed = 0
+    tmp_root = Path(tempfile.gettempdir())
+    now = time.time()
+    active_resolved = PREVIEW_IPC_DIR.resolve()
+    try:
+        entries = list(tmp_root.iterdir())
+    except OSError:
+        return 0
+    for entry in entries:
+        if not entry.is_dir() or not entry.name.startswith("SenrenBankaEditorPreview"):
+            continue
+        try:
+            if entry.resolve() == active_resolved:
+                continue
+        except OSError:
+            continue
+        should_remove = False
+        m = re.match(r"^SenrenBankaEditorPreview_[0-9a-f]{8}_(\d+)$", entry.name)
+        if m:
+            pid = int(m.group(1))
+            if not _is_pid_running(pid):
+                should_remove = True
+        if not should_remove:
+            try:
+                if (now - entry.stat().st_mtime) > max_age_sec:
+                    should_remove = True
+            except OSError:
+                pass
+        if should_remove:
+            shutil.rmtree(entry, ignore_errors=True)
+            if not entry.exists():
+                removed += 1
+    return removed
+
+
 def cleanup_ipc_dir() -> None:
     _frame_cache.clear()
     if PREVIEW_IPC_DIR.exists():
         shutil.rmtree(PREVIEW_IPC_DIR, ignore_errors=True)
+    # Remove preview_ipc_dir.txt hint only if it points to our IPC directory
+    hint = MOD_ROOT / "config" / "preview_ipc_dir.txt"
+    try:
+        if hint.exists():
+            raw = hint.read_bytes()
+            txt = raw[2:].decode("utf-16-le", errors="ignore") if raw.startswith(b"\xff\xfe") else raw.decode("utf-8", errors="ignore")
+            norm_ours = PREVIEW_IPC_DIR.as_posix().rstrip("/").lower()
+            norm_hint = txt.strip().replace("\\", "/").rstrip("/").lower()
+            if norm_hint == norm_ours:
+                hint.unlink()
+    except OSError:
+        pass
+
+
+atexit.register(cleanup_ipc_dir)

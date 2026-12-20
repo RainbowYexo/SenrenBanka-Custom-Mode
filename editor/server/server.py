@@ -39,10 +39,13 @@ from editor.server.asset_api import (
 )
 from editor.server.preview_bridge import (
     PreviewBlockedError,
+    cleanup_ipc_dir,
+    cleanup_stale_ipc_dirs,
     get_bridge_status,
     get_frame_bytes,
     request_audio_preview,
     request_image_preview,
+    shutdown_bridge,
 )
 from editor.server.steam_test_runner import get_last_report, run_steam_live_test
 from editor.server.config import (
@@ -52,8 +55,12 @@ from editor.server.config import (
     DEFAULT_PORT,
     FRONTEND_ROOT,
     MAX_BODY_BYTES,
+    PREVIEW_IPC_DIR,
+    PROJECT_ROOT,
     STORIES_ROOT,
     SecurityError,
+    get_steam_game_dir,
+    is_loopback_host,
     resolve_in_root,
 )
 from editor.server.story_api import (
@@ -139,10 +146,15 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
 
         try:
             if path == "/api/health":
+                game_dir = get_steam_game_dir()
                 self._send_json(HTTPStatus.OK, {
                     "ok": True,
+                    "service": "SenrenBanka Story Editor",
                     "version": EDITOR_VERSION,
                     "host": DEFAULT_HOST,
+                    "workspaceRoot": str(PROJECT_ROOT),
+                    "steamGameDir": str(game_dir) if game_dir else "",
+                    "ipcDir": str(PREVIEW_IPC_DIR),
                     "allowlisted": {
                         "stories": str(STORIES_ROOT),
                         "catalog": str(CATALOG_PATH),
@@ -403,6 +415,10 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, res)
                 return
 
+            if path == "/api/assets/preview/shutdown":
+                self._send_json(HTTPStatus.OK, shutdown_bridge())
+                return
+
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown POST endpoint: {path}"})
 
         except SecurityError as exc:
@@ -500,17 +516,29 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="SenrenBanka Story Editor local server")
     parser.add_argument("--host", default=DEFAULT_HOST, help="Bind host (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="Bind port (default: 18450)")
+    parser.add_argument("--allow-non-loopback", action="store_true", help="Allow binding outside loopback hosts")
     args = parser.parse_args()
+
+    if not is_loopback_host(args.host) and not args.allow_non_loopback:
+        print(f"[SECURITY] Refusing to bind non-loopback host '{args.host}'. Use 127.0.0.1 or pass --allow-non-loopback.", file=sys.stderr)
+        sys.exit(2)
+
+    cleaned = cleanup_stale_ipc_dirs()
+    if cleaned:
+        print(f"[IPC] Cleaned {cleaned} stale preview IPC dir(s).")
 
     srv = create_server(args.host, args.port)
     print(f"SenrenBanka Story Editor v{EDITOR_VERSION} running at http://{args.host}:{srv.server_address[1]}/")
+    print(f"Workspace root: {PROJECT_ROOT}")
     print(f"Allowlisted stories root: {STORIES_ROOT}")
+    print(f"Preview IPC dir: {PREVIEW_IPC_DIR}")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         print("\nShutting down...")
     finally:
         srv.server_close()
+        cleanup_ipc_dir()
 
 
 if __name__ == "__main__":

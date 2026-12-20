@@ -30,6 +30,9 @@ SenrenBankaCustomMod/config/preview_ipc_dir.txt
 # Large uncompressed BMP screenshots (compact PNGs remain tracked)
 *.bmp
 
+# Local release packages
+SenrenBankaCustomMod_*/
+
 # Python & native build caches/binaries
 __pycache__/
 *.pyc

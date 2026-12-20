@@ -1,7 +1,7 @@
 # SenrenBanka Story Editor — 架构设计文档 (`EDITOR_ARCHITECTURE.md`)
 
 > **适用范围**：阶段 5（Web 可视化剧情编辑器）  
-> **当前实现**：阶段 5-1（基础框架、本地服务、双文件读写、校验与深色五区 UI）  
+> **当前实现**：阶段 5-5 最终整合版（`v0.5.5`，全 5 个子阶段均已完成并通过实机验收）  
 > **核心原则**：直接操作现有 `stories/<id>/story.json` 与 `assets/original_asset_catalog.json`，**不重写 `StoryEngine`**、**不发明不兼容剧本格式**、**不复制官方 XP3 素材**、**不修改原版游戏 EXE/DLL/XP3/savedata**。
 
 ---
@@ -10,11 +10,11 @@
 
 | 子阶段 | 范围 | 状态 |
 | :--- | :--- | :---: |
-| **5-1** | 本地服务框架、五区深色布局、`story.json` + `story.editor.json` 双文件读写（UTF-8 BOM + 原子写入 + 备份）、Schema Validator、基础节点画布与属性编辑、原版素材索引浏览 | ✅ 当前开发 |
-| **5-2** | 可视化节点增删、分支连线绘制（SVG 贝塞尔曲线）、`choice`/`if`/`jump`/`label` 连线同步、完整撤销/重做栈 | ⏳ 计划中 |
-| **5-3** | 原版素材浏览器增强（收藏、角色服装/表情联动筛选、自定义外部素材导入与转码提示） | ⏳ 计划中 |
-| **5-4** | Web 静态舞台预览、剧情逻辑模拟器、变量调试面板、完整诊断与跳转定位 | ⏳ 计划中 |
-| **5-5** | 与 Steam 正版游戏测试工作流深度联动、完整集成测试、交付与归档 | ⏳ 计划中 |
+| **5-1** | 本地服务框架、五区深色布局、`story.json` + `story.editor.json` 双文件读写（UTF-8 BOM + 原子写入 + 备份）、Schema Validator、基础节点画布与属性编辑、原版素材索引浏览 | ✅ 已完成 (`4fa91a7`) |
+| **5-2** | 可视化节点增删、分支连线绘制（SVG 贝塞尔曲线）、`choice`/`if`/`jump`/`label` 连线同步、完整撤销/重做栈 | ✅ 已完成 (`bfdaf83`) |
+| **5-3** | 三栏原版素材浏览器（623 条、四级角色详情、收藏/最近）、受控 KiriKiriZ 预览桥接（真 RGBA 透明预览 + 音频试听 + `422` 拦截）与拖拽节点绑定 | ✅ 已完成 (`7c010f8`) |
+| **5-4** | Web 16:9 实时模拟预览、变量监视/轨迹/断点/单步/回退调试器、受控 Steam 实机测试运行器 | ✅ 已完成 (`cb1936a`) |
+| **5-5** | 零硬编码可移植加固、唯一 IPC 隔离与陈旧清理、统一启动/停止脚本、全流程 QA 与干净可交付包 `SenrenBankaCustomMod_0.5.5/` | ✅ 已完成 (`0.5.5`) |
 
 ---
 
@@ -103,7 +103,9 @@ SenrenBankaCustomMod/stories/<storyId>/
 
 ---
 
-## 八、原版素材预览边界说明
+## 八、原版素材预览与可移植安全边界（v0.5.5）
 
 - `original_asset_catalog.json` 仅包含原版虚拟路径元数据与验证等级（`render_verified` / `load_verified` / `path_verified` / `metadata_only`）。
-- 编辑器严禁复制官方 XP3 资源到 `editor/` 目录，因此 **Web 端不会伪造 `metadata_only` 为可预览素材**；真实原版立绘、`.pimg` CG、BGM/SE/语音与 UI 效果须通过 Steam 游戏测试工作流验证。
+- 编辑器严禁复制官方 XP3 资源到 `editor/` 目录；已验证素材通过临时唯一 IPC（`%TEMP%/SenrenBankaEditorPreview_<hash>_<pid>`）与在线 KiriKiriZ 桥接按需渲染为纯内存 PNG 流，`metadata_only` 由后端严格返回 HTTP `422` 拦截。
+- 后端默认仅允许监听回环地址（`127.0.0.1` / `localhost` / `::1`）；Steam 目录与工作区根目录均支持环境变量与注册表/`libraryfolders.vdf` 只读自动探测，无硬编码个人路径。
+- `server.py` 启动时自动清理陈旧 IPC 目录，退出时通过 `atexit` 清理当前 IPC 目录与 `preview_ipc_dir.txt`；新增 `POST /api/assets/preview/shutdown` 支持安全关闭桥接进程。

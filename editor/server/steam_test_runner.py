@@ -20,14 +20,12 @@ from pathlib import Path
 from typing import Any
 
 from .asset_api import get_catalog_path_index
-from .config import PROJECT_ROOT, STORIES_ROOT, UTF8_BOM
+from .config import MOD_ROOT, PROJECT_ROOT, STORIES_ROOT, UTF8_BOM, get_steam_game_dir
 from .preview_bridge import _cache_frame, _convert_ephemeral_bmp_to_png
 from .validator import validate_story
 
-STEAM_GAME_DIR = Path(r"D:\Steam\steamapps\common\SenrenBanka")
-STEAM_EXE_PATH = STEAM_GAME_DIR / "SenrenBanka.exe"
 ENABLE_MOD_PS1 = PROJECT_ROOT / "enable_mod.ps1"
-STEAM_TEST_TEMP = Path(tempfile.gettempdir()) / "SenrenBankaSteamTest"
+STEAM_TEST_TEMP = Path(tempfile.gettempdir()) / f"SenrenBankaSteamTest_{os.getpid()}"
 
 _run_lock = threading.Lock()
 _last_report: dict[str, Any] | None = None
@@ -41,20 +39,20 @@ def get_last_report() -> dict[str, Any] | None:
     return _last_report
 
 
-def _build_tjs_runner(test_story_id: str, story_dir: str, log_path: str, shot_path: str, choices: list[int]) -> str:
+def _build_tjs_runner(mod_root_posix: str, test_story_id: str, story_dir: str, log_path: str, shot_path: str, choices: list[int]) -> str:
     choices_literal = ", ".join(str(int(c)) for c in choices)
-    return f"""// Auto-generated controlled Steam Live Test Runner (Stage 5-4)
+    return f"""// Auto-generated controlled Steam Live Test Runner (Stage 5-5)
 var _stLog = [];
 var _stDone = false;
 var _stTimer = void;
 var _stTicks = 0;
-var _stRoot = "d:/Projects/Senrenbanka/SenrenBankaCustomMod/";
+var _stRoot = "{mod_root_posix}";
 var _stChoices = [{choices_literal}];
 
 function _stOut(s) {{ _stLog.add(s); }}
 
 class _STLogger {{
-    var root = "d:/Projects/Senrenbanka/SenrenBankaCustomMod/";
+    var root = "{mod_root_posix}";
     var loader = void;
     var CommandRegistryClass = void;
     var VariableManagerClass = void;
@@ -228,8 +226,14 @@ def run_steam_live_test(
     if not validation["ok"]:
         raise ValueError(f"Story validation failed with {validation['errorCount']} error(s); Steam test aborted")
 
-    if not STEAM_EXE_PATH.exists():
-        raise FileNotFoundError(f"Steam executable not found: {STEAM_EXE_PATH}")
+    game_dir = get_steam_game_dir()
+    if game_dir is None:
+        raise FileNotFoundError(
+            "Steam SenrenBanka directory not found. Set SENRENBANKA_GAME_DIR or editor/data/settings.json steamGameDir."
+        )
+    steam_exe_path = game_dir / "SenrenBanka.exe"
+    if not steam_exe_path.exists():
+        raise FileNotFoundError(f"Steam executable not found: {steam_exe_path}")
 
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     test_story_id = f"_steam_preview_{stamp}"
@@ -263,8 +267,10 @@ def run_steam_live_test(
             (test_story_dir / "story.json").write_bytes(encoded)
 
             # 2. Write UTF-16LE BOM runner script in %TEMP%
+            mod_root_posix = MOD_ROOT.resolve().as_posix().rstrip("/") + "/"
             story_dir_posix = test_story_dir.resolve().as_posix().rstrip("/") + "/"
             tjs_code = _build_tjs_runner(
+                mod_root_posix,
                 test_story_id,
                 story_dir_posix,
                 log_file.resolve().as_posix(),
@@ -371,6 +377,11 @@ def run_steam_live_test(
                 except OSError:
                     pass
             temp_ipc_cleaned = not runner_tjs.exists() and not log_file.exists() and not shot_file.exists()
+            try:
+                if STEAM_TEST_TEMP.exists() and not any(STEAM_TEST_TEMP.iterdir()):
+                    STEAM_TEST_TEMP.rmdir()
+            except OSError:
+                pass
 
     report = {
         "ok": ok,

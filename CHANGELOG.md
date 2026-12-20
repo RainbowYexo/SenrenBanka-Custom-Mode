@@ -2,6 +2,36 @@
 
 本项目遵循基于阶段迭代的变更记录规范。所有条目均以实际源码、配置与测试日志为依据。
 
+## [0.5.5] - 2026-12-20（阶段 5-5：最终整合、全面 QA 与正式交付）
+### Added
+- 新增统一启动/停止脚本：`start_editor.ps1`（Python 检查、端口冲突检测、独立无句柄继承后台启动、健康轮询、精确 PID 记录与自动打开浏览器）、`stop_editor.ps1`（校验命令行防误杀其他 Python 进程、自动清理临时 IPC 与提示文件）与 `start_game.ps1`（只读 Steam 目录探测、支持 `Normal` 与 `PreviewBridge` 双模式及 `-DryRun`）。
+- 新增本地可交付包构建与自检工具 `tools/build_release_package.py`（自动排除官方素材、私密配置、存档、日志、缓存与大体积 BMP，并扫描运行时硬编码个人路径），产出 `SenrenBankaCustomMod_0.5.5/`。
+- 新增 `editor/tests/test_stage5_step5.py`、`editor/tests/stage5_step5_test.log`、`SenrenBankaCustomMod/diagnostics/stage5_step5_steam_runner.log`、`editor/tests/shots_step5/` 与最终交付报告 `docs/STAGE5_STEP5_REPORT.md`。
+- 新增受控桥接关闭端点 `POST /api/assets/preview/shutdown`。
+### Changed
+- **全链路可移植性与安全加固**：
+  - `SenrenBankaCustomMod/bootstrap/startup.tjs` 与 `diagnostics/run_preview_bridge.tjs` 改用 `System.getArgument("-startup")` 动态推断 `modRoot`，移除全部硬编码个人路径并同步版本至 `0.5.5`。
+  - `StoryEngine.tjs` 与 `SaveManager.tjs` 移除默认硬编码路径，`scripts/main.tjs` 与 `config/mod.json` 版本同步至 `0.5.5`。
+  - `editor/server/config.py` 新增 `SENRENBANKA_WORKSPACE`、`SENRENBANKA_GAME_DIR`、`SENRENBANKA_PREVIEW_IPC_DIR`、Steam 注册表与 `libraryfolders.vdf` 只读自动探测、按工作区哈希+PID 隔离的唯一 IPC 目录及 `is_loopback_host()`。
+  - `editor/server/preview_bridge.py` 新增 `cleanup_stale_ipc_dirs()` 与 `atexit` 自动清理；`server.py` 默认强制拒绝非回环监听（除非显式 `--allow-non-loopback`），`/api/health` 暴露 `workspaceRoot`、`steamGameDir`、`ipcDir` 与 `service`。
+  - `editor/server/steam_test_runner.py` 改为动态注入 `mod_root_posix`、自动探测 Steam 目录及独立 per-PID 临时目录并自动收尾清理。
+- 更新 `.gitignore` 忽略本地交付目录 `SenrenBankaCustomMod_*/`。
+- 更新 `editor/frontend/index.html` 与 `editor/frontend/components/toolbar.js` UI 版本标识为 `v0.5.5`。
+- 更新 `editor/tests/test_stage5_step4.py` 使用 semver 比较替代硬编码 `0.5.4`。
+- 同步更新 `PROJECT_HANDOFF.md`、`README.md`、`editor/README.md` 与 `docs/EDITOR_ARCHITECTURE.md` 至 `0.5.5`。
+### Fixed
+- 修复 `start_editor.ps1` 使用 `Start-Process -RedirectStandardOutput` 在 Windows 下继承父进程管道句柄导致 `subprocess.run(..., capture_output=True)` / `Tee-Object` 阻塞等待 EOF 的问题，改为 `subprocess.Popen(..., close_fds=True, creationflags=DETACHED_PROCESS|CREATE_NEW_PROCESS_GROUP|CREATE_NO_WINDOW)`。
+### Tested
+- `editor/tests/stage5_step5_test.log`: Node.js **23/23 PASS**（4+13+6）+ Python **31/31 OK**（5+4+8+4+10）= **54/54 PASS**
+- 真实浏览器 + 在线 KiriKiriZ 预览桥接（`1.2.0.3`, `1920×1080`）全流程 QA（Parts A–D）：**19/20 PASS**（仅 `DELETE _s5_5_qa_copy` 由宿主机代执行完成并确认删除），**0 控制台错误**、**0 HTTP >= 400 错误**
+- Steam 实机存档测试 `stage4_step5_save_test.log`：**PASS=19 FAIL=0**
+- Steam 实机重启恢复测试 `stage4_step5_restart_test.log`：**PASS=4 FAIL=0**
+- Steam 实机引擎回归 `engine_regression_test.log`：**PASS=24 FAIL=0**
+- Steam 实机双路线集成 `stage4_step4_integration.log`：**PASS=19 FAIL=0**
+- Steam 实机测试运行器 `stage5_step5_steam_runner.log`：**2/2 `EXITED_CLEANLY`**（芳乃/丛雨双结局、全自动清理通过）
+- `startup.tjs` 动态根目录正常启动验证：`mod.log` 确认 `bootstrap start (0.5.5)` 与动态 `modRoot` 正常挂载
+- 官方 Steam 目录 `85/85` 文件零缺失/零改动，正式 `demo/story.json`（`13985` 字节 UTF-8 BOM）字节零修改，零残留 `_steam_preview_*` 与临时 IPC 目录
+
 ## [0.5.4] - 2026-12-20（阶段 5-4：实时剧情预览、模拟运行与调试器）
 ### Added
 - 新增 `docs/PREVIEW_DEBUGGER_ARCHITECTURE.md` 与 `docs/STAGE5_STEP4_REPORT.md`。
