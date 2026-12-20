@@ -2,6 +2,22 @@
 
 本项目遵循基于阶段迭代的变更记录规范。所有条目均以实际源码、配置与测试日志为依据。
 
+## [Unreleased] - 2026-12-20（官方 UI 像素级复刻、内嵌原版字体、说话人头像与标题 BGM 静音修复）
+### Changed
+- **全运行时官方 UI 像素级复刻（零官方素材提取）**：`OriginalUiRenderer.tjs` 直接在运行时复用游戏已挂载的 `uipsd/cn/window_cn.pimg`、`uipsd/quickmenu.pimg`、`uipsd/chapter.pimg`、`uipsd/cn/sl_save_cn.pimg`、`uipsd/cn/sl_load_cn.pimg`、`uipsd/cn/dialog_cn.pimg`、`uipsd/cn/backlog_cn.pimg` 与 `image/sys/clickglyph.png`，像素级还原对话框叠加色（`0x00B75E74`）、章节角标、底部快捷栏、和纸存读档面板（`DATE`/`CHAPTER`/`COMMENT`、`0001-01..12`、`NEW` 角标与坏档红框）、确认弹窗与 Backlog（单滑块与语音重播按钮）。
+- **选项界面对齐原版**：`ChoiceManager.tjs` 移除选项上方小标题栏，2–4 选项使用 1:1 未拉伸 `1002×146` 原版 `select_normal/on.png`（垂直居中修正），选项期间底部切换为官方细条快捷栏；Web 16:9 模拟预览同步移除小标题并对齐比例。
+- **原版内嵌字体复用**：`OriginalAssetAdapter.tjs` 改从 `PreRenderFontEx.PreRenderFontInfo` 读取真实 `realFace`（中文 `",Source Han Sans SC Bold,ＭＳ ゴシック"`，纯 ASCII 数字/日期/编号 `",源ノ角ゴシック JP Bold,ＭＳ ゴシック"`），全局关闭假粗体（`bold=false`）并开启抗锯齿（`antialiased=true`），存读档详情栏与卡片字号色值严格对齐实机 `FilterDrawTextParam`（详情 `30px`/`28px`、卡片 `15px`）。
+- **官方对话文字颜色与描边阴影**：`DialogueManager.tjs` 新增已读行追踪（`readLines` / `currentLineRead`）；`OriginalUiRenderer.tjs` 与 `ChoiceManager.tjs` 直接调用原版 `global.EdgeShadowDrawText` 与 `kag.getCurrentMessageColor(isRead)`（未读 `0x00FFFFFF`、已读 `0x00EFDFFF`、描边/阴影 `0x002D171D`），移除非官方旁白偏黄着色。
+- **对话框左下角说话人头像**：`OriginalUiRenderer.tjs` 新增 `attachCharacterManager(...)` 与 `_updateSpeakerFace(...)`，按 alpha 包围盒裁剪头颈肩并底中对齐官方 `@window:face:rect (283, 1077)` 叠放于 `@logo` 上方（旁白/选项/Backlog/存读档/隐藏 UI 时自动隐藏）；Web 16:9 模拟预览同步新增纯 CSS `.pv-speaker-face` 裁剪显示。
+- **标题按钮同步字体**：`scripts/main.tjs` 挂载 `uiRenderer.attachCharacterManager(...)` 并更新标题入口按钮字体为原版内嵌 SC Bold。
+### Fixed
+- **修复进入自定义模式后标题页音乐仍在播放的问题**：`AudioManager.tjs` 的 `muteOriginalGameBgm()` 由仅设置 `kag.bgm.volume = 0`（对实时 `buf1`/`buf2` 无效）改为同时调用 `setVolume(0)`、归零 `buf1`/`buf2` 的 `volume`/`volume2`、调用 `pause()` 并暂停循环中的 `kag.se` 通道；`restoreOriginalGameBgm()` 在退出时完整还原（确保 `kag.bgm.volume == 100000`）。
+- 修复 `PSDLayer.hideAll()` 导致的分组图层透明与同组兄弟层（`chapter.pimg` 数字、`backlog_cn.pimg` 静态滑块）重叠问题。
+### Tested
+- Steam 实机 TJS2 测试：**66/66 PASS**（引擎回归 `24/24` + 双路线集成 `19/19` + 存档 `19/19` + 重启恢复 `4/4`；`alloc == free`、`active == 0`、`baseChildren=10->10`、`bgmVol=100000`）。
+- 自动化测试套件：**54/54 PASS**（Node.js `23/23` + Python `31/31`）。
+- 实机截图已逐张人工核验（`shot_s5_03_restored_dual.png`、`shot_s5_01_save_panel.png`、`shot_s5_02_load_confirm.png`、`shot_s4_01_choice2.png`、`shot_s5_06_restored_backlog.png`）：字体清晰无假粗，已读文字中位 RGB `[238, 222, 254]` 对齐官方 `[240, 222, 247]`（`0xEFDFFF`），说话人头像居中 `x=291`（官方锚点 `283`，误差 8px）。
+
 ## [0.5.5] - 2026-12-20（阶段 5-5：最终整合、全面 QA 与正式交付）
 ### Added
 - 新增统一启动/停止脚本：`start_editor.ps1`（Python 检查、端口冲突检测、独立无句柄继承后台启动、健康轮询、精确 PID 记录与自动打开浏览器）、`stop_editor.ps1`（校验命令行防误杀其他 Python 进程、自动清理临时 IPC 与提示文件）与 `start_game.ps1`（只读 Steam 目录探测、支持 `Normal` 与 `PreviewBridge` 双模式及 `-DryRun`）。

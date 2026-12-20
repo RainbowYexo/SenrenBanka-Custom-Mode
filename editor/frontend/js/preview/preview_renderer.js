@@ -59,9 +59,16 @@ export function createPreviewRenderer(stageEl, bridge, callbacks) {
       `;
     }).join("");
 
+    const chapterNum = Number(state.localVars?.chapter ?? state.globalVars?.chapter ?? 1) || 1;
+    const chapterHtml = !endInfo ? `
+      <div class="pv-chapter-ribbon">
+        <div class="pv-chapter-main">❀ CHAPTER ${esc(chapterNum)} - 1</div>
+        <div class="pv-chapter-sub">SENREN * BANKA</div>
+      </div>
+    ` : "";
+
     const choicesHtml = ch ? `
       <div class="pv-choice-overlay">
-        ${ch.prompt ? `<div class="pv-choice-prompt">${esc(ch.prompt)}</div>` : ""}
         <div class="pv-choice-list">
           ${ch.options.map((o, oi) => `
             <button class="pv-choice-btn ${o.locked ? "locked" : ""} ${oi === ch.defaultIndex ? "default-opt" : ""}" data-pv-choice="${oi}" ${o.enabled ? "" : "disabled"}>
@@ -74,14 +81,49 @@ export function createPreviewRenderer(stageEl, bridge, callbacks) {
       </div>
     ` : "";
 
-    const dlgHtml = dlg && !endInfo ? `
-      <div class="pv-dialogue-box" id="pv-dlg-box" title="${state.executionStatus === "waiting" && !ch ? "点击推进下一句" : ""}">
-        ${dlg.mode === "say" && dlg.speaker ? `<div class="pv-speaker-pill">${esc(dlg.speaker)}</div>` : ""}
-        <div class="pv-dialogue-text ${dlg.mode === "narrate" ? "is-narrate" : ""}">${esc(dlg.text)}</div>
-        ${state.executionStatus === "waiting" && !ch ? `<span class="pv-click-glyph">▼</span>` : ""}
-        ${dlg.voice ? `<span class="pv-voice-tag">🔊 ${esc(dlg.voice)}</span>` : ""}
+    const quickbarHtml = `
+      <div class="pv-quickbar" aria-hidden="true">
+        <span>🔒</span><span>⚙</span>
+        <span class="pv-qb-txt">SAVE</span><span class="pv-qb-txt">LOAD</span>
+        <span class="pv-qb-txt">Q.SAVE</span><span class="pv-qb-txt">Q.LOAD</span>
+        <span class="pv-qb-txt">SYSTEM</span>
+        <span>◀</span><span>|◀◀</span><span>◀◀</span><span>|◀</span><span>▶</span><span>▶▶</span><span>▶▶|</span><span>|▶</span>
+        <span>⑂</span><span>🔊</span><span>🎤</span><span>✿</span><span>✕</span>
       </div>
-    ` : "";
+    `;
+
+    const speakerLabel = (dlg && dlg.mode === "say" && dlg.speaker)
+      ? (dlg.speaker.startsWith("【") ? dlg.speaker : `【${dlg.speaker}】`)
+      : "";
+    const speakerRawName = speakerLabel.replace(/^【|】$/g, "").trim();
+    const speakerMatch = (dlg && dlg.mode === "say" && !ch && speakerRawName)
+      ? charImgs.find(({ c, res }) => res.ok && (
+          (dlg.charId && c.charId === dlg.charId) ||
+          (c.name && c.name.trim() === speakerRawName)
+        ))
+      : null;
+    const speakerFaceHtml = speakerMatch
+      ? `<div class="pv-speaker-face" aria-hidden="true"><img src="${esc(speakerMatch.res.url)}" alt="" /></div>`
+      : "";
+
+    const dlgHtml = endInfo ? "" : (ch ? `
+      <div class="pv-slim-quickbar-strip">${quickbarHtml}</div>
+    ` : (dlg ? `
+      <div class="pv-dialogue-box" id="pv-dlg-box" title="${state.executionStatus === "waiting" ? "点击推进下一句" : ""}">
+        <div class="pv-dlg-logo" aria-hidden="true">
+          <div class="pv-dlg-logo-main">千恋＊万花</div>
+          <div class="pv-dlg-logo-sub">a thousand colors of love</div>
+        </div>
+        ${speakerFaceHtml}
+        <div class="pv-dlg-content">
+          ${speakerLabel ? `<div class="pv-speaker-pill">${esc(speakerLabel)}</div>` : ""}
+          <div class="pv-dialogue-text ${dlg.mode === "narrate" ? "is-narrate" : ""}">${esc(dlg.text)}</div>
+        </div>
+        ${state.executionStatus === "waiting" ? `<span class="pv-click-glyph" aria-hidden="true">❀</span>` : ""}
+        ${dlg.voice ? `<span class="pv-voice-tag">♪ ${esc(dlg.voice)}</span>` : ""}
+        ${quickbarHtml}
+      </div>
+    ` : ""));
 
     const endHtml = endInfo ? `
       <div class="pv-end-overlay">
@@ -96,6 +138,7 @@ export function createPreviewRenderer(stageEl, bridge, callbacks) {
         <div class="pv-sim-watermark">Web 模拟预览（近似模拟，非 KiriKiriZ 实机渲染）</div>
         <div class="pv-scene-layer">${bgHtml}</div>
         <div class="pv-char-layer">${charsHtml}</div>
+        ${chapterHtml}
         ${choicesHtml}
         ${dlgHtml}
         ${endHtml}
@@ -144,22 +187,51 @@ export function createPreviewRenderer(stageEl, bridge, callbacks) {
       ctx.drawImage(img, dx, H - chH, chW, chH);
     }
 
-    // Dialogue box snapshot
+    // Top-left coral chapter ribbon
+    const chNum = Number(state.localVars?.chapter ?? state.globalVars?.chapter ?? 1) || 1;
+    ctx.fillStyle = "rgba(224, 118, 104, 0.9)";
+    ctx.beginPath();
+    ctx.moveTo(0, 44);
+    ctx.lineTo(255, 44);
+    ctx.lineTo(276, 66);
+    ctx.lineTo(255, 88);
+    ctx.lineTo(0, 88);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = 'bold 20px "Source Han Sans SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = "left";
+    ctx.fillText(`❀ CHAPTER ${chNum} - 1`, 24, 70);
+    ctx.font = '10px "Source Han Sans SC", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = "rgba(255,245,235,0.85)";
+    ctx.fillText("SENREN * BANKA", 48, 84);
+
+    // Authentic rose-pink translucent dialogue box snapshot
     if (state.currentDialogue) {
-      ctx.fillStyle = "rgba(20, 14, 24, 0.84)";
-      ctx.fillRect(70, 505, W - 140, 180);
-      ctx.strokeStyle = "#e8b86a";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(70, 505, W - 140, 180);
+      const grad = ctx.createLinearGradient(0, 540, 0, H);
+      grad.addColorStop(0, "rgba(183, 94, 116, 0.62)");
+      grad.addColorStop(1, "rgba(128, 60, 80, 0.80)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 540, W, H - 540);
+      ctx.fillStyle = "rgba(255, 240, 232, 0.45)";
+      ctx.fillRect(280, 684, W - 340, 1.5);
       ctx.textAlign = "left";
+      ctx.font = 'bold 24px "Source Han Sans SC", "Microsoft YaHei", sans-serif';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#2d171d";
       if (state.currentDialogue.speaker) {
-        ctx.fillStyle = "#e8b86a";
-        ctx.font = "bold 24px sans-serif";
-        ctx.fillText(state.currentDialogue.speaker, 100, 545);
+        const sp = state.currentDialogue.speaker.startsWith("【")
+          ? state.currentDialogue.speaker
+          : `【${state.currentDialogue.speaker}】`;
+        ctx.strokeText(sp, 300, 578);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(sp, 300, 578);
       }
-      ctx.fillStyle = "#f3ece1";
-      ctx.font = "22px sans-serif";
-      ctx.fillText((state.currentDialogue.text || "").slice(0, 48), 100, 595);
+      ctx.font = 'bold 24px "Source Han Sans SC", "Microsoft YaHei", sans-serif';
+      const line = (state.currentDialogue.text || "").slice(0, 46);
+      ctx.strokeText(line, 312, 622);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(line, 312, 622);
     }
 
     ctx.fillStyle = "rgba(0,0,0,0.65)";

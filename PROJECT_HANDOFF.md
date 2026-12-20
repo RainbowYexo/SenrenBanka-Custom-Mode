@@ -1,7 +1,7 @@
 # SenrenBanka Custom Mode — 项目交接文档 (`PROJECT_HANDOFF.md`)
 
 > **最后更新**：2026-12-20  
-> **当前版本**：`0.5.5`（阶段 5-5 最终整合、全面 QA 与正式交付已完成）  
+> **当前版本**：`0.5.5`（阶段 5-5 已交付；已完成官方 UI 像素级复刻、内嵌原版字体、说话人头像与标题 BGM 静音修复）  
 > **目标游戏**：Steam 正版《千恋＊万花》（AppID `1144400`，含官方补丁）  
 > **新对话接手顺序**：先读本文件与 [`CHANGELOG.md`](./CHANGELOG.md)，再核对实际源码、测试日志与 `git status`。
 
@@ -80,13 +80,13 @@ D:\Projects\Senrenbanka/
 │   │   ├── StoryEngine.tjs                  # 剧情核心、标签索引、分支/锁定/取消、死循环保护
 │   │   ├── WaitManager.tjs                  # 单共享 16ms Timer 异步等待调度
 │   │   ├── RenderAdapter.tjs                # 1920x1080 舞台根层、图层生命周期追踪、抓图
-│   │   ├── OriginalAssetAdapter.tjs         # 原版立绘合成、PSDLayer .pimg CG、背景裁边、字体探测
+│   │   ├── OriginalAssetAdapter.tjs         # 原版立绘合成、PSDLayer .pimg CG、背景裁边、PreRenderFontEx 内嵌字体读取
 │   │   ├── SceneManager.tjs                 # 背景/CG 与 6 种转场（3 复用层）
 │   │   ├── CharacterManager.tjs             # 单角色单层复用、原版立绘与外部图双轨
-│   │   ├── DialogueManager.tjs              # 打字机、禁则换行、say.voice、500 条 history
-│   │   ├── ChoiceManager.tjs                # 复用原版 select_normal/on.png、2-6 选项交互 UI
-│   │   ├── AudioManager.tjs                 # BGM/16 并发 SE/Voice、原版 kag.bgm 静音还原
-│   │   ├── OriginalUiRenderer.tjs           # 复用 window_cn.pimg / backlog_cn.pimg / clickglyph.png + 独立存取档面板
+│   │   ├── DialogueManager.tjs              # 打字机、禁则换行、已读状态追踪、say.voice、500 条 history
+│   │   ├── ChoiceManager.tjs                # 复用原版 1002×146 select_normal/on.png（无小标题）、2-6 选项交互 UI
+│   │   ├── AudioManager.tjs                 # BGM/16 并发 SE/Voice、原版 kag.bgm setVolume+pause 彻底静音与还原
+│   │   ├── OriginalUiRenderer.tjs           # 全官方 .pimg UI 复刻 + EdgeShadowDrawText + 左下角说话人头像 + 和纸存读档面板
 │   │   ├── SaveManager.tjs                  # 独立 JSON 存档（12+Q+AUTO、320x180 缩略图、原子校验）
 │   │   └── OriginalAudioPreview.tjs         # [遗留/未加载] 阶段 4-2 临时音频预览模块
 │   ├── scripts/
