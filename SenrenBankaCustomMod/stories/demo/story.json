@@ -19,7 +19,7 @@
       "name": "朝武芳乃",
       "source": "original",
       "defaultPos": "left",
-      "defaultScale": 1.0,
+      "defaultScale": 1,
       "defaultZ": 20,
       "offsetY": 260,
       "stand": {
@@ -53,7 +53,7 @@
       "name": "丛雨",
       "source": "original",
       "defaultPos": "right",
-      "defaultScale": 1.0,
+      "defaultScale": 1,
       "defaultZ": 25,
       "offsetY": 260,
       "stand": {

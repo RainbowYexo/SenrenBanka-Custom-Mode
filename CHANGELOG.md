@@ -2,6 +2,21 @@
 
 本项目遵循基于阶段迭代的变更记录规范。所有条目均以实际源码、配置与测试日志为依据。
 
+## [0.5.1] - 2026-12-20（阶段 5-1：Web 编辑器基础框架）
+### Added
+- 新增 `docs/EDITOR_ARCHITECTURE.md`、`editor/README.md` 与 `editor/schemas/{story,story_editor}.schema.json`。
+- 新增 `editor/server/{config,validator,asset_api,story_api,server}.py`：Python 3.12 标准库本地服务（仅绑定 `127.0.0.1:18450`）、白名单路径沙盒、全 16 类指令与编辑器污染拦截校验器、`original_asset_catalog.json` 只读查询、`story.json`（UTF-8 BOM + `.tmp` 复验 + `.backups/`）与 `story.editor.json` 双文件原子读写。
+- 新增 `editor/frontend/` 深色五区原生 Web UI（工具栏、素材浏览器、点阵节点画布、全 16 类指令属性面板、底部诊断与双文件 JSON 预览）。
+- 新增 `SenrenBankaCustomMod/stories/demo/story.editor.json`（不污染运行时 `story.json`）。
+- 新增 `editor/tests/test_stage5_step1.py`、`editor/tests/stage5_step1_test.log`、`editor/tests/shots_step1/editor_stage5_step1.png` 与 `docs/STAGE5_STEP1_REPORT.md`。
+### Fixed
+- 修复 `server.py` 路径穿越请求返回 `400` 而非 `403` 的问题，统一拦截返回 `403`。
+- 优化 `editor/frontend/css/editor.css` 窄视口响应式布局，解决工具栏选择器、画布标题换行及属性面板裁切问题。
+### Tested
+- `editor/tests/stage5_step1_test.log`: **10/10 OK**
+- 真实浏览器端到端验证：0 控制台错误 / 全部 HTTP 200 / 编辑-预览-还原-UTF-8 BOM 保存-校验通过
+- `stage4_step4_integration.log`（编辑器保存后 Steam 实机复测）: **PASS=19 FAIL=0**
+
 ## [0.4.5] - 2026-12-20（阶段 4-5：独立存档系统）
 ### Added
 - 新增项目管理文档 `PROJECT_HANDOFF.md`、`CHANGELOG.md`、`README.md` 与 `.gitignore`，初始化 Git 仓库并建立阶段 4-4 基线提交。

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SenrenBanka Story Editor — 阶段 5-1</title>
+  <link rel="stylesheet" href="css/editor.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header id="toolbar" class="toolbar"></header>
+
+    <aside id="asset-browser" class="panel panel-left">
+      <div class="panel-header">
+        <span>素材浏览器</span>
+        <span id="asset-count-badge" class="badge badge-muted">0</span>
+      </div>
+      <div id="asset-browser-body" class="panel-body"></div>
+    </aside>
+
+    <main id="node-workspace" class="workspace">
+      <div id="canvas-toolbar" class="canvas-toolbar"></div>
+      <div id="canvas-viewport" class="canvas-viewport">
+        <div id="canvas-stage" class="canvas-stage"></div>
+      </div>
+    </main>
+
+    <aside id="property-panel" class="panel panel-right">
+      <div class="panel-header">
+        <span>属性面板</span>
+        <span id="prop-node-badge" class="badge badge-muted">未选中</span>
+      </div>
+      <div id="property-panel-body" class="panel-body"></div>
+    </aside>
+
+    <section id="diagnostics-panel" class="panel panel-bottom">
+      <div id="diag-tabs" class="diag-tabs"></div>
+      <div id="diag-body" class="diag-body"></div>
+    </section>
+  </div>
+
+  <!-- Toast notifications -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Modal host -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div id="modal-dialog" class="modal-dialog"></div>
+  </div>
+
+  <!-- Hidden file input for JSON import -->
+  <input id="import-json-input" type="file" accept=".json,application/json" hidden />
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

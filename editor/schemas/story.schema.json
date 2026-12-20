@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SenrenBanka Custom Mode Story Script",
+  "description": "Runtime story.json schema matching docs/STORY_SCHEMA.md and engine/StoryEngine.tjs (schemaVersion: 1). Must be saved as UTF-8 with BOM.",
+  "type": "object",
+  "required": ["schemaVersion", "id", "script"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string", "minLength": 1, "pattern": "^[a-zA-Z0-9_-]+$" },
+    "title": { "type": "string" },
+    "author": { "type": "string" },
+    "version": { "type": "string" },
+    "startLabel": { "type": "string" },
+    "variables": { "type": "object" },
+    "characters": { "type": "object" },
+    "script": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "label", "set", "if", "jump", "choice", "end",
+              "background", "character", "expression",
+              "say", "narrate",
+              "audio", "sound", "voice",
+              "wait", "transition", "kag"
+            ]
+          },
+          "id": { "type": "string" },
+          "label": { "type": "string" }
+        },
+        "additionalProperties": true
+      }
+    }
+  }
+}

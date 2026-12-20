@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SenrenBanka Story Editor Layout Metadata",
+  "description": "Editor-only layout metadata stored separately in story.editor.json so story.json stays clean for KiriKiriZ StoryEngine.",
+  "type": "object",
+  "required": ["editorSchemaVersion", "storyId", "nodes"],
+  "properties": {
+    "editorSchemaVersion": { "const": 1 },
+    "storyId": { "type": "string", "minLength": 1 },
+    "updatedAt": { "type": "string" },
+    "viewport": {
+      "type": "object",
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "zoom": { "type": "number", "minimum": 0.25, "maximum": 2.0 }
+      }
+    },
+    "nodes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "x": { "type": "number" },
+          "y": { "type": "number" },
+          "color": { "type": "string" },
+          "collapsed": { "type": "boolean" },
+          "note": { "type": "string" }
+        }
+      }
+    }
+  }
+}

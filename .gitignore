@@ -20,6 +20,11 @@ SenrenBankaCustomMod/logs/*.log
 SenrenBankaCustomMod/saves/*
 !SenrenBankaCustomMod/saves/.gitkeep
 
+# Editor automatic story/manifest backups and temp files
+SenrenBankaCustomMod/stories/.backups/
+SenrenBankaCustomMod/stories/*/.backups/
+*.tmp
+
 # Large uncompressed BMP screenshots (compact PNGs remain tracked)
 *.bmp
 

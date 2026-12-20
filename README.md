@@ -30,6 +30,14 @@
 - `H`：隐藏 / 显示对话框 UI
 - `ESC` / `右键`：关闭当前面板或退出自定义模式并返回原版标题界面
 
+## Web 可视化剧情编辑器（阶段 5-1）
+
+```powershell
+python editor/server/server.py --port 18450
+```
+
+在浏览器打开 `http://127.0.0.1:18450/`。编辑器仅监听本机并严格采用双文件分离：`story.json`（纯运行时 UTF-8 BOM）与 `story.editor.json`（画布布局元数据）。详见 [`editor/README.md`](./editor/README.md) 与 [`docs/EDITOR_ARCHITECTURE.md`](./docs/EDITOR_ARCHITECTURE.md)。
+
 ## 禁用与还原
 
 执行还原脚本，恢复原始 `senrenbanka.cfu` 并自动校验 SHA-256：
