@@ -60,10 +60,11 @@ class TestStage5Step2(unittest.TestCase):
         MANIFEST_PATH.write_bytes(cls.manifest_orig_bytes)
 
     def test_01_version_bumped_to_0_5_2(self) -> None:
-        self.assertEqual(EDITOR_VERSION, "0.5.2")
+        parts = tuple(int(x) for x in EDITOR_VERSION.split("."))
+        self.assertGreaterEqual(parts, (0, 5, 2))
         code, data = http_json(self.base_url, "GET", "/api/health")
         self.assertEqual(code, 200)
-        self.assertEqual(data["version"], "0.5.2")
+        self.assertEqual(data["version"], EDITOR_VERSION)
 
     def test_02_delete_demo_forbidden(self) -> None:
         code, _ = http_json(self.base_url, "DELETE", "/api/stories/demo")
@@ -105,7 +106,7 @@ class TestStage5Step2(unittest.TestCase):
         # Simulate page reload: GET again and assert all fields persisted cleanly
         code3, reloaded = http_json(self.base_url, "GET", f"/api/stories/{sid}")
         self.assertEqual(code3, 200)
-        self.assertEqual(reloaded["editor"]["editorVersion"], "0.5.2")
+        self.assertEqual(reloaded["editor"]["editorVersion"], EDITOR_VERSION)
         self.assertEqual(reloaded["editor"]["viewport"], {"x": -120.5, "y": 48.0, "zoom": 0.85})
         self.assertEqual(len(reloaded["editor"]["nodeOrder"]), 69)
         self.assertEqual(reloaded["editor"]["nodes"]["node_narrate_999"]["x"], 960)

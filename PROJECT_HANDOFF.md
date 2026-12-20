@@ -1,7 +1,7 @@
 # SenrenBanka Custom Mode — 项目交接文档 (`PROJECT_HANDOFF.md`)
 
 > **最后更新**：2026-12-20  
-> **当前版本**：`0.5.2`（阶段 5-2 Web 可视化剧情节点编辑器已完成；准备进入阶段 5-3 原版素材浏览器增强）  
+> **当前版本**：`0.5.3`（阶段 5-3 原版素材浏览器与节点绑定系统已完成；准备进入阶段 5-4 Web 静态预览与剧情模拟）  
 > **目标游戏**：Steam 正版《千恋＊万花》（AppID `1144400`，含官方补丁）  
 > **新对话接手顺序**：先读本文件与 [`CHANGELOG.md`](./CHANGELOG.md)，再核对实际源码、测试日志与 `git status`。
 
@@ -54,13 +54,15 @@ D:\Projects\Senrenbanka/
 │   ├── STAGE4_STEP5_REPORT.md
 │   ├── EDITOR_ARCHITECTURE.md
 │   ├── NODE_EDITOR_ARCHITECTURE.md
+│   ├── ASSET_BROWSER_ARCHITECTURE.md
 │   ├── STAGE5_STEP1_REPORT.md
-│   └── STAGE5_STEP2_REPORT.md
-├── editor/                                  # 阶段 5 Web 可视化剧情编辑器 (v0.5.2)
-│   ├── server/                              # Python 3.12 stdlib 本地服务 (127.0.0.1:18450)
-│   ├── frontend/                            # 深色五区 UI + SVG 贝塞尔节点编辑器 + 撤销/重做
+│   ├── STAGE5_STEP2_REPORT.md
+│   └── STAGE5_STEP3_REPORT.md
+├── editor/                                  # 阶段 5 Web 可视化剧情编辑器 (v0.5.3)
+│   ├── server/                              # Python 3.12 stdlib 本地服务 + KiriKiriZ 预览桥接
+│   ├── frontend/                            # 深色五区 UI + SVG 节点编辑器 + 三栏素材工作室
 │   ├── schemas/                             # story.schema.json / story_editor.schema.json
-│   └── tests/                               # test_node_editor_model.mjs / test_stage5_step{1,2}.py 与截图
+│   └── tests/                               # JS/Python 测试套件与实机截图
 ├── SenrenBankaCustomMod/
 │   ├── bootstrap/
 │   │   ├── startup.tjs                      # _SCMRoot 引导入口 (0.3.0-phase3)
@@ -112,6 +114,7 @@ D:\Projects\Senrenbanka/
 - **阶段 4-5（独立存档系统）**：建立 Git 基线仓库与交接文档；完成 TJS2 实机写盘探针（确认 `Array.save` 写 UTF-16LE BOM、`copyFile`/`deleteFile` 可用）；补齐 6 个核心模块 `exportState`/`restoreState`；实现 `SaveManager.tjs`（12 常规 + `quick` + `auto`、`320×180` 缩略图、原子写入校验、坏档与版本不兼容隔离）及原版风格存取档面板与确认框。
 - **阶段 5-1（Web 编辑器基础框架）**：建成 `editor/` 本地服务（Python 3.12 标准库，仅监听 `127.0.0.1:18450`，白名单目录沙盒）、全 16 类指令 `validator.py`、双文件隔离读写（`story.json` UTF-8 BOM + 原子备份 / `story.editor.json` 布局元数据）、只读原版素材索引浏览（623 条）及深色五区前端。
 - **阶段 5-2（Web 可视化剧情节点编辑器，`0.5.2`）**：建立无 DOM 纯 JS `graph_model.js` 与 `history.js`（4 级 Runtime↔Editor 对账、抗重排、拖动事务合并与双文件脏状态追踪）；升级 SVG 贝塞尔连线画布（16 类节点卡片、端口吸附校验、框选多选、缩放平移、适应全部、自动排列、Minimap、引用影响删除保护）；升级全结构化 `choice`/`if` 条件与变量编辑器及双向 JSON 编辑器；新增 `duplicate`/`delete` API（保护 `demo`）；通过 27 项自动测试、20 步真实浏览器验证及 Steam 实机 24+19+4 测试。
+- **阶段 5-3（原版素材浏览器与节点绑定系统，`0.5.3`）**：完成 623 条原版数据库审计与分页/排序/中/日/ID 别名检索 API、15 名角色四级关联浏览、隔离收藏与最近使用存储（`editor/data/` gitignore）；实现受控 KiriKiriZ 运行时预览桥接（`AssetPreviewBridge.tjs` + `preview_bridge.py`，支持真实 32-bit RGBA 透明立绘/背景/CG 渲染与 BGM/SE/Voice 试听，严格 HTTP `422` 拦截 `metadata_only`）；上线三栏素材工作室模态框与画布拖拽绑定；通过 39 项自动测试、18 步真实浏览器实测（0 控制台错误）及 Steam 实机 `7+24+19` 验证。
 
 ## 6. 核心模块与真实公共接口
 
@@ -164,7 +167,10 @@ D:\Projects\Senrenbanka/
 
 | 测试套 | 日志路径 | 结果 |
 | :--- | :--- | :--- |
-| 阶段 5-2 Node.js 图模型与历史单元测试 | `editor/tests/stage5_step2_test.log` | **13/13 PASS** |
+| 阶段 5-3 Node.js 素材绑定单元测试 | `editor/tests/stage5_step3_test.log` | **4/4 PASS** |
+| 阶段 5-3 Python 后端测试（分页/搜索/四级角色/收藏/422 拦截） | `editor/tests/stage5_step3_test.log` | **8/8 OK** |
+| 阶段 5-3 绑定剧情 Steam 实机渲染验证 | `SenrenBankaCustomMod/diagnostics/stage5_step3_steam_verify.log` | **PASS=7 FAIL=0** |
+| 阶段 5-2 Node.js 图模型与历史单元测试 | `editor/tests/stage5_step3_test.log` | **13/13 PASS** |
 | 阶段 5-2 Python 后端测试（副本/保护/布局/重载） | `editor/tests/stage5_step2_test.log` | **4/4 OK** |
 | 阶段 5-2 编辑器改动副本 Steam 冒烟测试 | `SenrenBankaCustomMod/diagnostics/stage5_step2_copy_smoke.log` | **PASS=4 FAIL=0** |
 | 阶段 5-1 编辑器后端单元与安全测试 | `editor/tests/stage5_step1_test.log` | **10/10 OK** |
@@ -196,6 +202,5 @@ D:\Projects\Senrenbanka/
 
 ## 11. 下一阶段任务
 
-- **阶段 5-3**：原版素材浏览器增强（收藏、角色服装/表情联动筛选、自定义素材导入提示）。
 - **阶段 5-4**：Web 静态画面预览、剧情逻辑模拟与变量调试。
 - **阶段 5-5 / 阶段 6**：与 Steam 游戏联动整合及完整原创 Demo。

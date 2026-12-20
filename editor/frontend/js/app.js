@@ -53,6 +53,9 @@ async function openStory(storyId) {
   try {
     const data = await api.loadStory(storyId);
     store.loadStoryPayload(data);
+    await refreshFavorites();
+    await refreshAssetCategories();
+    await refreshAssets();
     toast(`已加载剧情：${data.story.title || data.storyId} (${data.story.script.length} 节点)`, "ok");
   } catch (err) {
     toast(`加载剧情失败：${err.message}`, "error");
@@ -127,6 +130,138 @@ async function refreshCustomAssets() {
     store.emit("customAssets");
   } catch (err) {
     toast(`读取自定义素材失败：${err.message}`, "error");
+  }
+}
+
+async function refreshAssetCategories() {
+  try {
+    store.state.assetCategories = await api.getAssetCategories(store.state.storyId || "");
+    store.emit("assets");
+  } catch (err) {
+    toast(`读取素材分类失败：${err.message}`, "error");
+  }
+}
+
+async function refreshAssets() {
+  try {
+    const f = store.state.assetFilter;
+    if (f.type === "__custom__") {
+      await refreshCustomAssets();
+      return;
+    }
+    if (f.type === "__recent__") {
+      await refreshRecent();
+      return;
+    }
+    const params = {
+      type: f.type === "__favorites__" ? "" : f.type,
+      favorite: f.type === "__favorites__" ? "true" : "",
+      status: f.status,
+      character: f.character,
+      format: f.format,
+      archive: f.archive,
+      q: f.q,
+      sort: f.sort,
+      order: f.order,
+      page: f.page,
+      pageSize: f.pageSize,
+      storyId: store.state.storyId || "",
+    };
+    const res = await api.queryAssets(params);
+    store.state.assetQueryResult = res;
+    store.emit("assets");
+  } catch (err) {
+    toast(`检索素材失败：${err.message}`, "error");
+  }
+}
+
+async function refreshFavorites() {
+  try {
+    store.state.favorites = await api.getFavorites(store.state.storyId || "");
+    store.emit("favorites");
+  } catch (err) {
+    toast(`读取收藏失败：${err.message}`, "error");
+  }
+}
+
+async function toggleFavorite(assetId) {
+  try {
+    const isFav = new Set(store.state.favorites?.assetIds || []).has(assetId);
+    if (isFav) {
+      store.state.favorites = await api.removeFavorite(assetId, "");
+      toast("已取消收藏", "info");
+    } else {
+      store.state.favorites = await api.addFavorite(assetId, "");
+      toast("已加入收藏", "ok");
+    }
+    await refreshAssetCategories();
+    if (store.state.assetFilter.type === "__favorites__") await refreshAssets();
+    store.emit("favorites");
+  } catch (err) {
+    toast(`收藏操作失败：${err.message}`, "error");
+  }
+}
+
+async function refreshRecent() {
+  try {
+    store.state.recent = await api.getRecent();
+    store.emit("recent");
+  } catch (err) {
+    toast(`读取最近记录失败：${err.message}`, "error");
+  }
+}
+
+async function recordRecentAsset(kind, item) {
+  try {
+    store.state.recent = await api.recordRecent(kind, item);
+  } catch {
+    // Non-blocking telemetry
+  }
+}
+
+async function loadCharacterDetail(characterId) {
+  try {
+    store.state.selectedCharacterDetail = await api.getCharacterDetail(characterId, store.state.storyId || "");
+    store.emit("characterDetail");
+  } catch (err) {
+    toast(`加载角色详情失败：${err.message}`, "error");
+  }
+}
+
+async function refreshPreviewStatus() {
+  try {
+    store.state.previewBridge = await api.getPreviewStatus();
+    store.emit("bridgeStatus");
+  } catch {
+    store.state.previewBridge = { online: false, reason: "无法查询桥接状态" };
+    store.emit("bridgeStatus");
+  }
+}
+
+async function imagePreview(assetId, options = {}) {
+  return api.requestImagePreview(assetId, store.state.storyId || "", options);
+}
+
+async function audioPreview(action, payload = {}) {
+  return api.requestAudioPreview(action, payload);
+}
+
+function bindAssetInteractive(asset) {
+  const idx = store.state.selectedIndex;
+  if (idx === null || idx === undefined || !store.getSelectedNode()) {
+    toast("请先在中央画布选中一个目标节点，或直接将素材拖入画布", "warn");
+    return;
+  }
+  const res = store.bindAssetToNode(idx, asset);
+  toast(res.message || (res.ok ? "绑定成功" : "绑定失败"), res.ok ? "ok" : "error");
+  if (res.ok && asset.source !== "custom" && asset.assetType !== "custom") {
+    recordRecentAsset("asset", {
+      assetId: asset.assetId,
+      assetType: asset.assetType,
+      storagePath: asset.storagePath,
+      characterName: asset.characterName || "",
+      verificationStatus: asset.verificationStatus || "metadata_only",
+    });
   }
 }
 
@@ -338,6 +473,17 @@ const actions = {
   runValidate,
   refreshCatalog,
   refreshCustomAssets,
+  refreshAssetCategories,
+  refreshAssets,
+  refreshFavorites,
+  toggleFavorite,
+  refreshRecent,
+  recordRecentAsset,
+  loadCharacterDetail,
+  refreshPreviewStatus,
+  imagePreview,
+  audioPreview,
+  bindAssetInteractive,
   showNewStoryModal,
   showDuplicateStoryModal,
   showDeleteImpactModal,
@@ -452,6 +598,11 @@ mountDiagnosticsPanel(
   try {
     await refreshCatalog();
     await refreshCustomAssets();
+    await refreshFavorites();
+    await refreshRecent();
+    await refreshPreviewStatus();
+    await refreshAssetCategories();
+    await refreshAssets();
     await refreshStoryList();
     if (store.state.stories.length > 0) {
       const preferred = store.state.stories.find((s) => s.id === "demo") || store.state.stories[0];

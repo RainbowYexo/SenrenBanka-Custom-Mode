@@ -162,6 +162,21 @@ function setAtPath(rootObj, pathStr, value) {
   else cur[parts[parts.length - 1]] = value;
 }
 
+function pickPresetForNode(node) {
+  if (!node) return "";
+  if (node.type === "character" || node.type === "expression") return "character_stand";
+  if (node.type === "background" || node.type === "transition") return node.isCg ? "cg" : "background";
+  if (node.type === "audio") return "bgm";
+  if (node.type === "sound") return "se";
+  if (node.type === "voice" || node.type === "say") return "voice";
+  return "";
+}
+
+function buildDatalist(id, items) {
+  if (!items || items.length === 0) return "";
+  return `<datalist id="${esc(id)}">${items.map((x) => `<option value="${esc(x)}"></option>`).join("")}</datalist>`;
+}
+
 export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
   function renderSpecific(node, charIds, labels) {
     const charOpts = [
@@ -212,14 +227,19 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
           ${fieldInput("纯色背景 (color, 可选)", "color", node.color, "text", "0xFF000000")}
           ${fieldInput("过渡时长 ms (可选)", "duration", node.duration, "number", "0")}
         `;
-      case "character":
+      case "character": {
+        const stand = store.state.story?.characters?.[node.charId]?.stand;
+        const dressKeys = stand?.dresses ? Object.keys(stand.dresses) : [];
+        const exprKeys = stand?.expressions ? Object.keys(stand.expressions) : [];
         return `
           ${fieldSelect("动作 (action)", "action", node.action || "show", ["show", "hide", "move", "clearAll"])}
           ${fieldSelect("角色 ID (charId)", "charId", node.charId, charOpts)}
           <div class="form-row-inline">
-            ${fieldInput("服装 (dress)", "dress", node.dress, "text", "miko")}
-            ${fieldInput("表情 (expression)", "expression", node.expression, "text", "normal")}
+            <div class="form-row"><label>服装 (dress)</label><input type="text" data-prop="dress" list="char-dress-list" value="${esc(node.dress ?? "")}" placeholder="miko" /></div>
+            <div class="form-row"><label>表情 (expression)</label><input type="text" data-prop="expression" list="char-expr-list" value="${esc(node.expression ?? "")}" placeholder="normal" /></div>
           </div>
+          ${buildDatalist("char-dress-list", dressKeys)}
+          ${buildDatalist("char-expr-list", exprKeys)}
           <div class="form-row-inline">
             ${fieldSelect("站位 (pos)", "pos", node.pos || "", ["", "left", "center", "right"])}
             ${fieldInput("缩放 (scale)", "scale", node.scale, "number", "1.0")}
@@ -229,14 +249,21 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
             ${fieldInput("层级 (z)", "z", node.z, "number", "20")}
           </div>
         `;
-      case "expression":
+      }
+      case "expression": {
+        const stand = store.state.story?.characters?.[node.charId]?.stand;
+        const dressKeys = stand?.dresses ? Object.keys(stand.dresses) : [];
+        const exprKeys = stand?.expressions ? Object.keys(stand.expressions) : [];
         return `
           ${fieldSelect("角色 ID (charId)", "charId", node.charId, charOpts)}
           <div class="form-row-inline">
-            ${fieldInput("服装 (dress, 可选)", "dress", node.dress, "text", "")}
-            ${fieldInput("表情 (expression)", "expression", node.expression, "text", "smile")}
+            <div class="form-row"><label>服装 (dress, 可选)</label><input type="text" data-prop="dress" list="expr-dress-list" value="${esc(node.dress ?? "")}" placeholder="" /></div>
+            <div class="form-row"><label>表情 (expression)</label><input type="text" data-prop="expression" list="expr-face-list" value="${esc(node.expression ?? "")}" placeholder="smile" /></div>
           </div>
+          ${buildDatalist("expr-dress-list", dressKeys)}
+          ${buildDatalist("expr-face-list", exprKeys)}
         `;
+      }
       case "audio":
         return `
           <div class="form-row-inline">
@@ -483,7 +510,7 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
     bodyEl.innerHTML = `
       <div class="prop-section">
         <div class="prop-section-title">基础元数据</div>
-        <div class="form-row-inline" style="margin-bottom:6px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px;margin-bottom:6px;">
           <span style="font-size:11px;color:var(--text-muted);white-space:nowrap;">顺序 #${idx} / ${Math.max(0, total - 1)}</span>
           <span style="display:flex;gap:3px;justify-content:flex-end;flex:0 0 auto;">
             <button id="prop-move-up" class="btn btn-xs" ${idx <= 0 ? "disabled" : ""}>上移</button>
@@ -502,7 +529,10 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
         ${node.type !== "label" ? fieldInput("快捷标签 (label, 可选)", "label", node.label, "text", "") : ""}
       </div>
       <div class="prop-section">
-        <div class="prop-section-title">指令参数</div>
+        <div class="prop-section-title" style="display:flex;justify-content:space-between;align-items:center;">
+          <span>指令参数</span>
+          ${pickPresetForNode(node) !== "" || node.type === "background" ? `<button id="prop-pick-asset" class="btn btn-xs">从素材库选择</button>` : ""}
+        </div>
         ${renderSpecific(node, charIds, labels)}
       </div>
     `;
@@ -515,6 +545,10 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
     bodyEl.querySelector("#prop-move-down")?.addEventListener("click", () => store.moveNodeOrder(idx, 1));
     bodyEl.querySelector("#prop-dup")?.addEventListener("click", () => actions.duplicateSelected());
     bodyEl.querySelector("#prop-del")?.addEventListener("click", () => actions.requestDeleteSelection());
+    bodyEl.querySelector("#prop-pick-asset")?.addEventListener("click", () => {
+      const n = store.getSelectedNode();
+      actions.openAssetStudio?.(pickPresetForNode(n));
+    });
 
     // Standard property inputs
     bodyEl.querySelectorAll("[data-prop]").forEach((inp) => {

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import tempfile
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -11,6 +12,9 @@ MANIFEST_PATH = STORIES_ROOT / "manifest.json"
 CATALOG_PATH = MOD_ROOT / "assets" / "original_asset_catalog.json"
 CUSTOM_ASSETS_ROOT = MOD_ROOT / "assets" / "custom"
 FRONTEND_ROOT = PROJECT_ROOT / "editor" / "frontend"
+EDITOR_DATA_DIR = PROJECT_ROOT / "editor" / "data"
+USER_PREFS_PATH = EDITOR_DATA_DIR / "user_preferences.json"
+PREVIEW_IPC_DIR = Path(tempfile.gettempdir()) / "SenrenBankaEditorPreview"
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 18450

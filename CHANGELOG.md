@@ -2,6 +2,27 @@
 
 本项目遵循基于阶段迭代的变更记录规范。所有条目均以实际源码、配置与测试日志为依据。
 
+## [0.5.3] - 2026-12-20（阶段 5-3：原版素材浏览器与节点绑定系统）
+### Added
+- 新增 `docs/ASSET_BROWSER_ARCHITECTURE.md` 与 `docs/STAGE5_STEP3_REPORT.md`。
+- 新增受控 KiriKiriZ 运行时预览桥接：`SenrenBankaCustomMod/engine/AssetPreviewBridge.tjs`、`SenrenBankaCustomMod/diagnostics/run_preview_bridge.tjs` 与 `editor/server/preview_bridge.py`（支持 32-bit BGRA BMP 真 RGBA 透明解码、纯内存 PNG 流缓存与临时 BMP 即时销毁、BGM/SE/Voice 试听控制、以及 `metadata_only` **HTTP `422`** 硬拦截）。
+- 新增 `editor/frontend/js/asset_browser.js`（兼容重导出）与 `editor/tests/{test_asset_binding.mjs,test_stage5_step3.py,stage5_step3_test.log}`、`SenrenBankaCustomMod/diagnostics/stage5_step3_steam_verify.log` 及浏览器实测截图 `editor/tests/shots_step3/`。
+### Changed
+- 升级 `editor/server/{__init__,config,asset_api,server}.py` 至 `0.5.3`：新增分页/筛选/排序、中/日/ID 别名搜索、15 名角色四级关联详情（角色→服装→表情→资源）、隔离收藏与最近使用（`editor/data/user_preferences.json`，已 gitignore）以及白名单自定义素材流。
+- 扩展 `editor/frontend/js/{graph_model,api,store,app}.js`：新增 `bindAssetToNode` / `createBoundNodeFromAsset`（严格遵循 `STORY_SCHEMA.md` 并接入撤销/重做栈，导出剥离临时预览字段）。
+- 升级 `editor/frontend/components/{asset_browser,node_workspace,property_panel,toolbar}.js`、`index.html` 与 `css/editor.css`：左侧快选停靠栏 + 三栏素材工作室模态框、画布 HTML5 拖拽绑定、属性面板「从素材库选择」与 `dress`/`expression` 提示。
+- 更新 `editor/tests/test_stage5_step2.py` 移除硬编码 `0.5.2` 断言，改为对比 `EDITOR_VERSION`。
+### Fixed
+- 修复 KiriKiriZ `bmp32` 预览 Alpha 通道被 Pillow 默认忽略的问题（新增 `_decode_bmp32_rgba`）。
+- 修复 `bridge_status.json` 原子交换瞬间读空引发偶发 `BRIDGE_OFFLINE` 与 `audio_stop` 后 `paused` 未复位的问题。
+- 优化三栏素材工作室列宽与右侧详情换行，防止徽章与 Alpha 文本贴边。
+### Tested
+- `editor/tests/stage5_step3_test.log`: `test_asset_binding.mjs` **4/4 PASS**、Node.js 图模型 **13/13 PASS**、Python 5-3 **8/8 OK**、Python 5-2 **4/4 OK**、Python 5-1 **10/10 OK**
+- 真实浏览器 18 步（含在线 KiriKiriZ 预览桥接）实测：**18/18 PASS**，**0 控制台错误**
+- `stage5_step3_steam_verify.log`: **PASS=7 FAIL=0**
+- `engine_regression_test.log`: **PASS=24 FAIL=0**
+- `stage4_step4_integration.log`: **PASS=19 FAIL=0**
+
 ## [0.5.2] - 2026-12-20（阶段 5-2：Web 可视化剧情节点编辑器）
 ### Added
 - 新增 `docs/NODE_EDITOR_ARCHITECTURE.md` 与 `docs/STAGE5_STEP2_REPORT.md`，更新 `editor/schemas/story_editor.schema.json`（新增 `editorVersion`、`nodeOrder`、`nodes[*].{width,height,fingerprint}`、`edges`）。

@@ -56,5 +56,41 @@ export const api = {
     const qs = sp.toString();
     return requestJson(`/api/assets/catalog${qs ? `?${qs}` : ""}`);
   },
+  queryAssets: (params = {}) => {
+    const sp = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== null && v !== "") sp.set(k, String(v));
+    }
+    const qs = sp.toString();
+    return requestJson(`/api/assets${qs ? `?${qs}` : ""}`);
+  },
+  getAssetCategories: (storyId = "") =>
+    requestJson(`/api/assets/categories${storyId ? `?storyId=${encodeURIComponent(storyId)}` : ""}`),
+  getAssetById: (assetId, storyId = "") =>
+    requestJson(`/api/assets/${encodeURIComponent(assetId)}${storyId ? `?storyId=${encodeURIComponent(storyId)}` : ""}`),
+  listCharacters: (storyId = "") =>
+    requestJson(`/api/assets/characters${storyId ? `?storyId=${encodeURIComponent(storyId)}` : ""}`),
+  getCharacterDetail: (characterId, storyId = "") =>
+    requestJson(`/api/assets/characters/${encodeURIComponent(characterId)}${storyId ? `?storyId=${encodeURIComponent(storyId)}` : ""}`),
+  getFavorites: (storyId = "") =>
+    requestJson(`/api/assets/favorites${storyId ? `?storyId=${encodeURIComponent(storyId)}` : ""}`),
+  addFavorite: (assetId, storyId = "") =>
+    requestJson("/api/assets/favorites", { method: "POST", body: JSON.stringify({ assetId, storyId }) }),
+  removeFavorite: (assetId, storyId = "") =>
+    requestJson(`/api/assets/favorites/${encodeURIComponent(assetId)}${storyId ? `?storyId=${encodeURIComponent(storyId)}` : ""}`, { method: "DELETE" }),
+  getRecent: () => requestJson("/api/assets/recent"),
+  recordRecent: (kind, item) =>
+    requestJson("/api/assets/recent", { method: "POST", body: JSON.stringify({ kind, item }) }),
+  getPreviewStatus: () => requestJson("/api/assets/preview/status"),
+  requestImagePreview: (assetId, storyId = "", options = {}) =>
+    requestJson("/api/assets/preview/image", {
+      method: "POST",
+      body: JSON.stringify({ assetId, storyId, options }),
+    }),
+  requestAudioPreview: (action, payload = {}) =>
+    requestJson("/api/assets/preview/audio", {
+      method: "POST",
+      body: JSON.stringify({ action, ...payload }),
+    }),
   getCustomAssets: () => requestJson("/api/assets/custom"),
 };

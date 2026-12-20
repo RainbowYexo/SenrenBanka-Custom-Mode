@@ -21,7 +21,29 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from editor.server import EDITOR_VERSION
-from editor.server.asset_api import get_catalog, get_catalog_path_index, list_custom_assets
+from editor.server.asset_api import (
+    add_favorite,
+    get_asset_by_id,
+    get_catalog,
+    get_catalog_path_index,
+    get_categories,
+    get_character_detail,
+    get_favorites,
+    get_recent,
+    list_characters,
+    list_custom_assets,
+    query_assets,
+    record_recent,
+    remove_favorite,
+    resolve_custom_asset_file,
+)
+from editor.server.preview_bridge import (
+    PreviewBlockedError,
+    get_bridge_status,
+    get_frame_bytes,
+    request_audio_preview,
+    request_image_preview,
+)
 from editor.server.config import (
     CATALOG_PATH,
     CUSTOM_ASSETS_ROOT,
@@ -52,6 +74,11 @@ MIME_OVERRIDES = {
     ".json": "application/json; charset=utf-8",
     ".svg": "image/svg+xml",
     ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".ogg": "audio/ogg",
+    ".opus": "audio/opus",
+    ".wav": "audio/wav",
 }
 
 
@@ -145,8 +172,102 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, res)
                 return
 
+            if path == "/api/assets/categories":
+                story_id = qs.get("storyId", [""])[0]
+                self._send_json(HTTPStatus.OK, get_categories(story_id=story_id))
+                return
+
+            if path == "/api/assets/characters":
+                story_id = qs.get("storyId", [""])[0]
+                self._send_json(HTTPStatus.OK, list_characters(story_id=story_id))
+                return
+
+            if path.startswith("/api/assets/characters/"):
+                cid = path[len("/api/assets/characters/"):]
+                if ".." in cid or "/" in cid or not cid:
+                    raise SecurityError("Invalid characterId")
+                story_id = qs.get("storyId", [""])[0]
+                detail = get_character_detail(cid, story_id=story_id)
+                if detail is None:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Character not found: {cid}"})
+                else:
+                    self._send_json(HTTPStatus.OK, detail)
+                return
+
+            if path == "/api/assets/favorites":
+                story_id = qs.get("storyId", [""])[0]
+                self._send_json(HTTPStatus.OK, get_favorites(story_id=story_id))
+                return
+
+            if path == "/api/assets/recent":
+                self._send_json(HTTPStatus.OK, get_recent())
+                return
+
+            if path == "/api/assets/preview/status":
+                self._send_json(HTTPStatus.OK, get_bridge_status())
+                return
+
+            if path.startswith("/api/assets/preview/frame/"):
+                token = path[len("/api/assets/preview/frame/"):]
+                frame = get_frame_bytes(token)
+                if frame is None:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "Preview frame expired or not found"})
+                    return
+                raw, ctype = frame
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+
             if path == "/api/assets/custom":
                 self._send_json(HTTPStatus.OK, list_custom_assets())
+                return
+
+            if path == "/api/assets/custom/file":
+                rel = qs.get("path", [""])[0]
+                target = resolve_custom_asset_file(rel)
+                raw = target.read_bytes()
+                ctype = MIME_OVERRIDES.get(target.suffix.lower()) or mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+
+            if path in ("/api/assets", "/api/assets/search"):
+                res = query_assets(
+                    asset_type=qs.get("type", [None])[0],
+                    status=qs.get("status", [None])[0],
+                    character=qs.get("character", [None])[0],
+                    fmt=qs.get("format", [None])[0],
+                    archive=qs.get("archive", [None])[0],
+                    favorite=qs.get("favorite", [None])[0],
+                    story_id=qs.get("storyId", [""])[0],
+                    q=qs.get("q", [None])[0],
+                    used_in_demo=qs.get("usedInDemo", [None])[0],
+                    sort=qs.get("sort", ["id"])[0],
+                    order=qs.get("order", ["asc"])[0],
+                    page=int(qs.get("page", ["1"])[0] or 1),
+                    page_size=int(qs.get("pageSize", ["40"])[0] or 40),
+                )
+                self._send_json(HTTPStatus.OK, res)
+                return
+
+            if path.startswith("/api/assets/"):
+                aid = path[len("/api/assets/"):]
+                if ".." in aid or "/" in aid or not aid:
+                    raise SecurityError("Invalid assetId")
+                story_id = qs.get("storyId", [""])[0]
+                item = get_asset_by_id(aid, story_id=story_id)
+                if item is None:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Asset not found: {aid}"})
+                else:
+                    self._send_json(HTTPStatus.OK, item)
                 return
 
             if path.startswith("/api/"):
@@ -202,6 +323,60 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
                 story_payload = body.get("story", body) if isinstance(body, dict) else body
                 report = validate_story(story_payload, get_catalog_path_index())
                 self._send_json(HTTPStatus.OK, report)
+                return
+
+            if path == "/api/assets/favorites":
+                if not isinstance(body, dict):
+                    raise ValueError("JSON body must be an object")
+                res = add_favorite(
+                    asset_id=str(body.get("assetId") or ""),
+                    story_id=str(body.get("storyId") or ""),
+                )
+                self._send_json(HTTPStatus.OK, res)
+                return
+
+            if path == "/api/assets/recent":
+                if not isinstance(body, dict):
+                    raise ValueError("JSON body must be an object")
+                res = record_recent(
+                    kind=str(body.get("kind") or "asset"),
+                    payload=body.get("item") if isinstance(body.get("item"), dict) else body,
+                )
+                self._send_json(HTTPStatus.OK, res)
+                return
+
+            if path == "/api/assets/preview/image":
+                if not isinstance(body, dict):
+                    raise ValueError("JSON body must be an object")
+                aid = str(body.get("assetId") or "")
+                story_id = str(body.get("storyId") or "")
+                asset = get_asset_by_id(aid, story_id=story_id)
+                if asset is None:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Asset not found: {aid}"})
+                    return
+                try:
+                    res = request_image_preview(asset, body.get("options") if isinstance(body.get("options"), dict) else {})
+                except PreviewBlockedError as pe:
+                    self._send_json(422, {"ok": False, "code": pe.code, "error": str(pe), "verificationStatus": "metadata_only"})
+                    return
+                self._send_json(HTTPStatus.OK, res)
+                return
+
+            if path == "/api/assets/preview/audio":
+                if not isinstance(body, dict):
+                    raise ValueError("JSON body must be an object")
+                act = str(body.get("action") or "status")
+                aid = str(body.get("assetId") or "")
+                asset = get_asset_by_id(aid) if aid else None
+                if act == "play" and asset is None:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Asset not found: {aid}"})
+                    return
+                try:
+                    res = request_audio_preview(act, asset, body)
+                except PreviewBlockedError as pe:
+                    self._send_json(422, {"ok": False, "code": pe.code, "error": str(pe), "verificationStatus": "metadata_only"})
+                    return
+                self._send_json(HTTPStatus.OK, res)
                 return
 
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown POST endpoint: {path}"})
@@ -266,6 +441,15 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
         path = unquote(parsed.path)
 
         try:
+            if path.startswith("/api/assets/favorites/"):
+                aid = path[len("/api/assets/favorites/"):]
+                if ".." in aid or "/" in aid or not aid:
+                    raise SecurityError("Invalid assetId")
+                qs = parse_qs(parsed.query)
+                story_id = qs.get("storyId", [""])[0]
+                self._send_json(HTTPStatus.OK, remove_favorite(aid, story_id=story_id))
+                return
+
             if path.startswith("/api/stories/"):
                 sid = path[len("/api/stories/"):]
                 if ".." in sid or "/" in sid or not sid:

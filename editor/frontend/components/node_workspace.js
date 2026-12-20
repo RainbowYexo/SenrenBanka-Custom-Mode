@@ -2,6 +2,7 @@
 import {
   ALL_NODE_TYPES,
   NODE_TYPE_META,
+  canBindAssetToNode,
   computeEdges,
   getNodeMeta,
   getNodeOutputPorts,
@@ -720,8 +721,64 @@ export function mountNodeWorkspace(toolbarEl, viewportEl, worldEl, store, action
           store.cancelDrag();
         }
       });
+
+      // Stage 5-3: HTML5 Drag-and-Drop Asset Binding onto existing node cards
+      card.addEventListener("dragover", (e) => {
+        const asset = window.__scmDraggedAsset;
+        if (!asset) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const chk = canBindAssetToNode(asset, st.story.script[idx]);
+        card.classList.toggle("drop-valid", chk.ok);
+        card.classList.toggle("drop-invalid", !chk.ok);
+        e.dataTransfer.dropEffect = chk.ok ? "copy" : "none";
+      });
+      card.addEventListener("dragleave", () => {
+        card.classList.remove("drop-valid", "drop-invalid");
+      });
+      card.addEventListener("drop", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        card.classList.remove("drop-valid", "drop-invalid");
+        let asset = window.__scmDraggedAsset;
+        if (!asset) {
+          try { asset = JSON.parse(e.dataTransfer.getData("application/x-senren-asset")); } catch { asset = null; }
+        }
+        if (!asset) return;
+        const res = store.bindAssetToNode(idx, asset);
+        actions.toast(res.message || (res.ok ? "绑定成功" : "绑定失败"), res.ok ? "ok" : "error");
+        if (res.ok && asset.source !== "custom" && asset.assetType !== "custom") {
+          actions.recordRecentAsset?.("asset", {
+            assetId: asset.assetId,
+            assetType: asset.assetType,
+            storagePath: asset.storagePath,
+            characterName: asset.characterName || "",
+            verificationStatus: asset.verificationStatus || "metadata_only",
+          });
+        }
+      });
     });
   }
+
+  // Drop asset onto empty canvas space to create a pre-bound node at drop world position
+  viewportEl.addEventListener("dragover", (e) => {
+    if (e.target.closest(".node-card")) return;
+    if (!window.__scmDraggedAsset) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  });
+  viewportEl.addEventListener("drop", (e) => {
+    if (e.target.closest(".node-card")) return;
+    let asset = window.__scmDraggedAsset;
+    if (!asset) {
+      try { asset = JSON.parse(e.dataTransfer.getData("application/x-senren-asset")); } catch { asset = null; }
+    }
+    if (!asset) return;
+    e.preventDefault();
+    const pos = screenToWorld(e.clientX, e.clientY);
+    const res = store.createNodeFromAsset(asset, pos);
+    actions.toast(res.message || (res.ok ? "已新建绑定节点" : "创建失败"), res.ok ? "ok" : "error");
+  });
 
   // Canvas Pan & Box Select
   viewportEl.addEventListener("pointerdown", (e) => {

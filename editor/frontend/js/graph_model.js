@@ -855,10 +855,199 @@ export function sanitizeExportStory(story) {
       for (const bad of EDITOR_POLLUTION_KEYS) {
         delete node[bad];
       }
+      // Never leak transient editor preview URLs or tokens into runtime story.json
+      for (const transient of ["previewUrl", "previewToken", "isFavorite", "verificationStatus", "assetId"]) {
+        delete node[transient];
+      }
     }
   }
   if (clean.schemaVersion !== 1) {
     throw new Error(`Invalid schemaVersion: ${clean.schemaVersion}`);
   }
   return "\uFEFF" + JSON.stringify(clean, null, 2) + "\n";
+}
+
+// === Stage 5-3: Official & Custom Asset Binding Rules (strictly aligned with STORY_SCHEMA.md) ===
+
+export const ASSET_BINDING_RULES = {
+  character_stand: { allowedNodes: ["character", "expression"], defaultNodeType: "character" },
+  background:      { allowedNodes: ["background", "transition"], defaultNodeType: "background" },
+  cg:              { allowedNodes: ["background", "transition"], defaultNodeType: "background" },
+  bgm:             { allowedNodes: ["audio"], defaultNodeType: "audio" },
+  se:              { allowedNodes: ["sound"], defaultNodeType: "sound" },
+  voice:           { allowedNodes: ["voice", "say"], defaultNodeType: "voice" },
+  custom_image:    { allowedNodes: ["background", "transition", "character"], defaultNodeType: "background" },
+  custom_audio:    { allowedNodes: ["audio", "sound", "voice", "say"], defaultNodeType: "audio" },
+};
+
+function _resolveAssetBindingKind(asset) {
+  if (!asset || typeof asset !== "object") return "";
+  if (asset.source === "custom" || asset.assetType === "custom") {
+    return asset.kind === "audio" ? "custom_audio" : asset.kind === "image" ? "custom_image" : "";
+  }
+  return ASSET_BINDING_RULES[asset.assetType] ? asset.assetType : "";
+}
+
+function _mapCostumeKey(story, charId, costumeName) {
+  if (!costumeName || costumeName === "all_info_txt") return "";
+  const dresses = story?.characters?.[charId]?.stand?.dresses;
+  if (dresses && typeof dresses === "object") {
+    for (const [k, v] of Object.entries(dresses)) {
+      if (v === costumeName || k === costumeName) return k;
+    }
+  }
+  return costumeName;
+}
+
+function _mapExpressionKey(story, charId, exprCode) {
+  if (!exprCode || exprCode === "all_info_txt") return "";
+  const exprs = story?.characters?.[charId]?.stand?.expressions;
+  if (exprs && typeof exprs === "object") {
+    for (const [k, v] of Object.entries(exprs)) {
+      if (v === exprCode || k === exprCode) return k;
+    }
+  }
+  return exprCode;
+}
+
+export function canBindAssetToNode(asset, node) {
+  if (!asset || !node) return { ok: false, code: "INVALID_TARGET", message: "素材或目标节点无效。" };
+  const kind = _resolveAssetBindingKind(asset);
+  const rule = ASSET_BINDING_RULES[kind];
+  if (!rule) {
+    return {
+      ok: false,
+      code: "UNBINDABLE_ASSET",
+      message: `素材类型「${asset.assetType || asset.kind || "unknown"}」不支持直接绑定到剧情节点。`,
+    };
+  }
+  if (!rule.allowedNodes.includes(node.type)) {
+    return {
+      ok: false,
+      code: "INCOMPATIBLE_ASSET_NODE",
+      message: `不能将「${kind}」素材绑定到「${node.type}」节点（支持：${rule.allowedNodes.join(" / ")}）。`,
+    };
+  }
+  return { ok: true, kind };
+}
+
+export function bindAssetToNode(story, nodeIdx, asset) {
+  const node = story?.script?.[nodeIdx];
+  const check = canBindAssetToNode(asset, node);
+  if (!check.ok) return check;
+
+  const srcKind = asset.source === "custom" || asset.assetType === "custom" ? "custom" : "original";
+  const pathVal = String(asset.storagePath || asset.relPath || "").trim();
+  if (!pathVal && check.kind !== "character_stand") {
+    return { ok: false, code: "MISSING_STORAGE_PATH", message: "素材缺少有效路径。" };
+  }
+
+  switch (check.kind) {
+    case "character_stand": {
+      const cid = String(asset.characterId || "").trim();
+      if (!cid) return { ok: false, code: "MISSING_CHAR_ID", message: "角色立绘缺少 characterId。" };
+      if (!story.characters) story.characters = {};
+      if (!story.characters[cid] && asset.characterName) {
+        story.characters[cid] = { id: cid, name: asset.characterName, source: "original" };
+      }
+      if (asset.standSpec && story.characters[cid] && !story.characters[cid].stand) {
+        story.characters[cid].stand = deepClone(asset.standSpec);
+      }
+      const mappedDress = _mapCostumeKey(story, cid, asset.costume);
+      const mappedExpr = _mapExpressionKey(story, cid, asset.expression);
+      node.charId = cid;
+      if (node.type === "character") {
+        node.action = "show";
+        delete node.src;
+        delete node.image;
+        node.source = "original";
+        if (mappedDress) node.dress = mappedDress;
+        if (mappedExpr) node.expression = mappedExpr;
+        else if (!node.expression) node.expression = "normal";
+      } else {
+        if (mappedDress) node.dress = mappedDress;
+        node.expression = mappedExpr || "normal";
+      }
+      return { ok: true, message: `已绑定立绘：${asset.characterName || cid}${mappedExpr ? ` (${mappedExpr})` : ""}` };
+    }
+    case "background": {
+      node.source = srcKind;
+      node.src = pathVal;
+      node.isCg = false;
+      delete node.diff;
+      return { ok: true, message: `已绑定背景：${pathVal}` };
+    }
+    case "cg": {
+      node.source = srcKind;
+      node.src = pathVal;
+      node.isCg = true;
+      if (asset.diff) node.diff = asset.diff;
+      return { ok: true, message: `已绑定 CG：${pathVal}` };
+    }
+    case "bgm": {
+      node.channel = "bgm";
+      node.action = "play";
+      node.source = srcKind;
+      node.src = pathVal;
+      if (node.loop === undefined) node.loop = true;
+      return { ok: true, message: `已绑定 BGM：${pathVal}` };
+    }
+    case "se": {
+      node.action = "play";
+      node.source = srcKind;
+      node.src = pathVal;
+      return { ok: true, message: `已绑定 SE：${pathVal}` };
+    }
+    case "voice": {
+      if (node.type === "say") {
+        node.voice = pathVal;
+        node.voiceSource = srcKind;
+        if (!node.charId && asset.characterId) node.charId = asset.characterId;
+        if (!node.speaker && asset.characterName) node.speaker = asset.characterName;
+      } else {
+        node.action = "play";
+        node.source = srcKind;
+        node.src = pathVal;
+        if (asset.characterId) node.character = asset.characterId;
+      }
+      return { ok: true, message: `已绑定语音：${pathVal}` };
+    }
+    case "custom_image": {
+      node.source = "custom";
+      node.src = pathVal;
+      return { ok: true, message: `已绑定自定义图片：${pathVal}` };
+    }
+    case "custom_audio": {
+      if (node.type === "say") {
+        node.voice = pathVal;
+        node.voiceSource = "custom";
+      } else {
+        node.action = "play";
+        node.source = "custom";
+        node.src = pathVal;
+      }
+      return { ok: true, message: `已绑定自定义音频：${pathVal}` };
+    }
+    default:
+      return { ok: false, code: "UNHANDLED_BIND", message: "未处理的绑定类型。" };
+  }
+}
+
+export function createBoundNodeFromAsset(story, editor, asset, afterIdx = null, pos = null) {
+  const kind = _resolveAssetBindingKind(asset);
+  const rule = ASSET_BINDING_RULES[kind];
+  if (!rule) {
+    return { ok: false, code: "UNBINDABLE_ASSET", message: `素材类型「${asset?.assetType || "unknown"}」不能直接创建剧情节点。` };
+  }
+  const newIdx = insertNode(story, editor, rule.defaultNodeType, afterIdx, pos);
+  const bindRes = bindAssetToNode(story, newIdx, asset);
+  if (!bindRes.ok) {
+    deleteNodes(story, editor, [newIdx], { mode: "clear" });
+    return bindRes;
+  }
+  const uid = getNodeUid(editor, newIdx);
+  if (editor.nodes?.[uid]) {
+    editor.nodes[uid].fingerprint = computeNodeFingerprint(story.script[newIdx]);
+  }
+  return { ok: true, index: newIdx, nodeType: rule.defaultNodeType, message: `已创建 ${rule.defaultNodeType} 节点并绑定：${asset.storagePath || asset.relPath || asset.characterName}` };
 }

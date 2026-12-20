@@ -37,7 +37,7 @@ export function mountToolbar(el, store, actions) {
     el.innerHTML = `
       <div class="brand">
         <span>SenrenBanka Story Editor</span>
-        <span class="brand-sub">v0.5.2</span>
+        <span class="brand-sub">v0.5.3</span>
       </div>
       <div class="toolbar-group">
         <select id="story-select" title="选择剧情项目">${opts || '<option value="">无可用剧情</option>'}</select>
@@ -54,6 +54,7 @@ export function mountToolbar(el, store, actions) {
         <button id="btn-import" class="btn">导入 JSON</button>
         <button id="btn-export" class="btn" ${!st.story ? "disabled" : ""}>导出 JSON</button>
         <button id="btn-validate" class="btn" ${!st.story ? "disabled" : ""}>检查错误</button>
+        <button id="btn-asset-studio" class="btn" title="打开原版素材浏览器（三栏工作室）">素材库</button>
         <button id="btn-preview" class="btn" disabled title="阶段 5-4 接入 Web 静态预览">运行预览</button>
         <button id="btn-gametest" class="btn">游戏测试</button>
       </div>
@@ -75,6 +76,7 @@ export function mountToolbar(el, store, actions) {
     el.querySelector("#btn-import")?.addEventListener("click", () => actions.triggerImport());
     el.querySelector("#btn-export")?.addEventListener("click", () => actions.exportStoryJson());
     el.querySelector("#btn-validate")?.addEventListener("click", () => actions.runValidate());
+    el.querySelector("#btn-asset-studio")?.addEventListener("click", () => actions.openAssetStudio?.(""));
     el.querySelector("#btn-gametest")?.addEventListener("click", () => actions.showGameTestModal());
   }
 

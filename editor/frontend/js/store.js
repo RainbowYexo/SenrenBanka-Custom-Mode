@@ -3,8 +3,10 @@ import {
   EDITOR_POLLUTION_KEYS,
   EDITOR_VERSION,
   autoArrangeLayout,
+  bindAssetToNode as gmBindAssetToNode,
   computeNodeFingerprint,
   connectPorts as gmConnectPorts,
+  createBoundNodeFromAsset as gmCreateBoundNodeFromAsset,
   deleteNodes as gmDeleteNodes,
   disconnectEdge as gmDisconnectEdge,
   duplicateNodes as gmDuplicateNodes,
@@ -47,7 +49,16 @@ export function createStore() {
     jsonView: "node",       // node | story | editor
     catalog: { total: 0, filtered: 0, countsByType: {}, countsByStatus: {}, characters: [], items: [] },
     customAssets: { total: 0, items: [] },
-    assetFilter: { type: "", status: "", q: "" },
+    assetFilter: { type: "", status: "", character: "", format: "", archive: "", q: "", sort: "id", order: "asc", page: 1, pageSize: 30 },
+    assetCategories: null,
+    assetQueryResult: { total: 0, filtered: 0, page: 1, pageSize: 30, totalPages: 1, items: [] },
+    selectedAsset: null,
+    assetCharacters: [],
+    selectedCharacterDetail: null,
+    favorites: { global: [], story: [], assetIds: [], count: 0 },
+    recent: { assets: [], audio: [], characters: [] },
+    previewBridge: { online: false, reason: "" },
+    assetStudioOpen: false,
     get selectedIndex() {
       return state.selectedIndices.length > 0 ? state.selectedIndices[state.selectedIndices.length - 1] : null;
     },
@@ -408,6 +419,29 @@ export function createStore() {
       state.selectedIndices = parsedStory.script.length > 0 ? [Math.min(state.selectedIndex ?? 0, parsedStory.script.length - 1)] : [];
       history.push(snapshot("编辑 story.json"), "编辑 story.json");
       emit("jsonApplied");
+    },
+
+    bindAssetToNode(nodeIdx, asset) {
+      if (!state.story) return { ok: false, message: "未加载剧情项目。" };
+      const res = gmBindAssetToNode(state.story, nodeIdx, asset);
+      if (!res.ok) return res;
+      refreshFingerprint(nodeIdx);
+      state.selectedEdge = null;
+      state.selectedIndices = [nodeIdx];
+      history.push(snapshot("绑定素材"), "绑定素材");
+      emit("assetApplied");
+      return res;
+    },
+
+    createNodeFromAsset(asset, pos = null) {
+      if (!state.story || !state.editor) return { ok: false, message: "未加载剧情项目。" };
+      const res = gmCreateBoundNodeFromAsset(state.story, state.editor, asset, state.selectedIndex, pos);
+      if (!res.ok) return res;
+      state.selectedEdge = null;
+      state.selectedIndices = [res.index];
+      history.push(snapshot("拖入素材新建节点"), "拖入素材新建节点");
+      emit("structureChange");
+      return res;
     },
 
     undo() {
