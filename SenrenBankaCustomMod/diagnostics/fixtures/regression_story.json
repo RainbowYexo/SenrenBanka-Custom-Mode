@@ -1,0 +1,69 @@
+﻿{
+  "schemaVersion": 1,
+  "id": "regression_fixture",
+  "title": "引擎核心回归测试剧本",
+  "author": "TestSuite",
+  "version": "1.0.0",
+  "startLabel": "start",
+  "variables": {
+    "route": "",
+    "score_a": 0,
+    "score_b": 0,
+    "bonus_unlocked": false
+  },
+  "characters": {
+    "char_a": { "id": "char_a", "name": "角色甲" },
+    "char_b": { "id": "char_b", "name": "角色乙" }
+  },
+  "script": [
+    { "type": "label", "name": "start" },
+    { "type": "background", "src": "assets/bg_test_1.png" },
+    { "type": "audio", "channel": "bgm", "action": "play", "src": "assets/bgm_test.ogg" },
+    { "type": "character", "charId": "char_a", "action": "show" },
+    { "type": "character", "charId": "char_b", "action": "show" },
+    { "type": "expression", "charId": "char_a", "expression": "smile" },
+    { "type": "sound", "src": "assets/se_1.wav" },
+    { "type": "say", "charId": "char_a", "speaker": "角色甲", "text": "回归测试对话一。" },
+    { "type": "narrate", "text": "回归测试旁白。" },
+    { "type": "label", "name": "route_dispatch" },
+    {
+      "type": "choice",
+      "prompt": "请选择回归路线",
+      "defaultIndex": 0,
+      "options": [
+        {
+          "text": "路线 A",
+          "set": [
+            { "var": "route", "value": "route_a" },
+            { "var": "score_a", "op": "+=", "value": 1 }
+          ],
+          "target": "branch_a"
+        },
+        {
+          "text": "路线 B",
+          "set": [
+            { "var": "route", "value": "route_b" },
+            { "var": "score_b", "op": "+=", "value": 1 }
+          ],
+          "target": "branch_b"
+        },
+        {
+          "text": "隐藏选项",
+          "lockedText": "需先解锁 bonus",
+          "condition": { "var": "bonus_unlocked", "op": "==", "value": true },
+          "showWhenLocked": true,
+          "target": "branch_secret"
+        }
+      ]
+    },
+    { "type": "label", "name": "branch_a" },
+    { "type": "sound", "src": "assets/se_2.wav" },
+    { "type": "say", "charId": "char_a", "speaker": "角色甲", "text": "进入路线 A。" },
+    { "type": "end", "endingId": "ending_a", "title": "结局 A" },
+    { "type": "label", "name": "branch_b" },
+    { "type": "say", "charId": "char_b", "speaker": "角色乙", "text": "进入路线 B。" },
+    { "type": "end", "endingId": "ending_b", "title": "结局 B" },
+    { "type": "label", "name": "branch_secret" },
+    { "type": "end", "endingId": "ending_secret", "title": "隐藏结局" }
+  ]
+}

@@ -1,0 +1,597 @@
+﻿{
+  "schemaVersion": 1,
+  "id": "demo",
+  "title": "暮色中的约定（双路线原创分支 Demo）",
+  "author": "SenrenBankaCustomMod",
+  "version": "4.0.0",
+  "startLabel": "start",
+  "variables": {
+    "route": "",
+    "chapter": 1,
+    "affection_yoshino": 0,
+    "affection_murasame": 0,
+    "secret_charm": false,
+    "ending": ""
+  },
+  "characters": {
+    "yoshino": {
+      "id": "yoshino",
+      "name": "朝武芳乃",
+      "source": "original",
+      "defaultPos": "left",
+      "defaultScale": 1.0,
+      "defaultZ": 20,
+      "offsetY": 260,
+      "stand": {
+        "infoFile": "芳乃a_info.txt",
+        "layoutFile": "１芳乃/芳乃a_0.txt",
+        "partPrefix": "１芳乃/芳乃a_0_",
+        "defaultDress": "巫女服",
+        "defaultFace": "01",
+        "defaultDiff": 1,
+        "baseScale": 0.78,
+        "dresses": {
+          "default": "巫女服",
+          "miko": "巫女服",
+          "casual": "私服",
+          "uniform": "制服",
+          "dance": "舞服"
+        },
+        "expressions": {
+          "normal": "01",
+          "smile": "02",
+          "laugh": "03",
+          "surprised": "04",
+          "blush": "08h",
+          "angry": "14",
+          "serious": "23"
+        }
+      }
+    },
+    "murasame": {
+      "id": "murasame",
+      "name": "丛雨",
+      "source": "original",
+      "defaultPos": "right",
+      "defaultScale": 1.0,
+      "defaultZ": 25,
+      "offsetY": 260,
+      "stand": {
+        "infoFile": "ムラサメa_info.txt",
+        "layoutFile": "３ムラサメ/ムラサメa_0.txt",
+        "partPrefix": "３ムラサメ/ムラサメa_0_",
+        "defaultDress": "私服",
+        "defaultFace": "01",
+        "defaultDiff": 1,
+        "baseScale": 0.78,
+        "dresses": {
+          "default": "私服",
+          "katana": "私服",
+          "uniform": "制服",
+          "western": "洋装"
+        },
+        "expressions": {
+          "normal": "01",
+          "smile": "02",
+          "surprised": "04",
+          "blush": "08h",
+          "smug": "15",
+          "angry": "14"
+        }
+      }
+    }
+  },
+  "script": [
+    {
+      "type": "label",
+      "name": "start"
+    },
+    {
+      "type": "set",
+      "var": "chapter",
+      "value": 1
+    },
+    {
+      "type": "background",
+      "source": "original",
+      "src": "神社_境内B.png"
+    },
+    {
+      "type": "audio",
+      "channel": "bgm",
+      "action": "play",
+      "source": "original",
+      "src": "BGM01.opus",
+      "volume": 65,
+      "fadeIn": 800,
+      "loop": true
+    },
+    {
+      "type": "transition",
+      "effect": "fade_in",
+      "duration": 600,
+      "easing": "easeOut"
+    },
+    {
+      "type": "narrate",
+      "text": "夕阳把山道尽头的石阶染成了温暖的琥珀色。傍晚的风吹过朱红鸟居，铃声在安静的庭院里轻轻荡开。"
+    },
+    {
+      "type": "character",
+      "charId": "yoshino",
+      "action": "show",
+      "pos": "center",
+      "dress": "miko",
+      "expression": "normal"
+    },
+    {
+      "type": "say",
+      "charId": "yoshino",
+      "speaker": "朝武芳乃",
+      "voice": "yos001_001.ogg",
+      "voiceSource": "original",
+      "text": "你来得正好。今天神社里正好有几件祭具需要整理，本来还想着一个人或许要忙到天黑呢。"
+    },
+    {
+      "type": "expression",
+      "charId": "yoshino",
+      "expression": "smile"
+    },
+    {
+      "type": "say",
+      "charId": "yoshino",
+      "speaker": "朝武芳乃",
+      "text": "要是你等下没有急事，能稍微搭把手吗？当然，作为谢礼，结束后我会泡一壶热茶。"
+    },
+    {
+      "type": "set",
+      "var": "chapter",
+      "value": 2
+    },
+    {
+      "type": "sound",
+      "source": "original",
+      "src": "sound/▽ドア開ける／玄関（引き戸）.ogg",
+      "volume": 85
+    },
+    {
+      "type": "character",
+      "charId": "yoshino",
+      "action": "show",
+      "pos": "left",
+      "dress": "miko",
+      "expression": "surprised"
+    },
+    {
+      "type": "character",
+      "charId": "murasame",
+      "action": "show",
+      "pos": "right",
+      "dress": "katana",
+      "expression": "smile"
+    },
+    {
+      "type": "say",
+      "charId": "murasame",
+      "speaker": "丛雨",
+      "voice": "mur001_001.ogg",
+      "voiceSource": "original",
+      "text": "且慢！主人难得空闲一个傍晚，怎么能只顾着干活呢？街角甘味处的新品抹茶点心今天正好限量出炉！"
+    },
+    {
+      "type": "expression",
+      "charId": "yoshino",
+      "expression": "blush"
+    },
+    {
+      "type": "say",
+      "charId": "yoshino",
+      "speaker": "朝武芳乃",
+      "text": "丛雨酱，你每次总是闻着点心的香味就突然冒出来……"
+    },
+    {
+      "type": "expression",
+      "charId": "murasame",
+      "expression": "smug"
+    },
+    {
+      "type": "say",
+      "charId": "murasame",
+      "speaker": "丛雨",
+      "text": "嘿嘿，这叫直觉！好啦主人，今晚要陪谁一起走，快做出决定吧！"
+    },
+    {
+      "type": "set",
+      "var": "chapter",
+      "value": 3
+    },
+    {
+      "type": "label",
+      "name": "main_choice"
+    },
+    {
+      "type": "choice",
+      "prompt": "傍晚的时光，你想和谁一起度过？",
+      "defaultIndex": 0,
+      "allowCancel": false,
+      "options": [
+        {
+          "text": "陪芳乃前往神社整理祭具",
+          "set": [
+            {
+              "var": "route",
+              "value": "yoshino"
+            },
+            {
+              "var": "affection_yoshino",
+              "op": "+=",
+              "value": 2
+            }
+          ],
+          "target": "route_yoshino"
+        },
+        {
+          "text": "陪丛雨去甘味处品尝点心",
+          "set": [
+            {
+              "var": "route",
+              "value": "murasame"
+            },
+            {
+              "var": "affection_murasame",
+              "op": "+=",
+              "value": 2
+            }
+          ],
+          "target": "route_murasame"
+        }
+      ]
+    },
+    {
+      "type": "label",
+      "name": "route_yoshino"
+    },
+    {
+      "type": "set",
+      "var": "chapter",
+      "value": 4
+    },
+    {
+      "type": "character",
+      "charId": "murasame",
+      "action": "hide"
+    },
+    {
+      "type": "transition",
+      "effect": "crossfade",
+      "source": "original",
+      "src": "神社_神社内A.png",
+      "duration": 600,
+      "easing": "easeInOut"
+    },
+    {
+      "type": "character",
+      "charId": "yoshino",
+      "action": "show",
+      "pos": "center",
+      "dress": "miko",
+      "expression": "smile"
+    },
+    {
+      "type": "say",
+      "charId": "yoshino",
+      "speaker": "朝武芳乃",
+      "text": "谢谢你留下来陪我。社殿里安静下来之后，连风吹过木廊的声音都听得格外清楚呢。"
+    },
+    {
+      "type": "choice",
+      "prompt": "整理完祭具后，你要对芳乃说什么？",
+      "defaultIndex": 0,
+      "options": [
+        {
+          "text": "「下次祭典前，我也第一个来帮忙。」",
+          "set": [
+            {
+              "var": "affection_yoshino",
+              "op": "+=",
+              "value": 1
+            }
+          ],
+          "target": "check_yoshino_special"
+        },
+        {
+          "text": "「今天终于可以安心喝杯热茶了。」",
+          "set": [
+            {
+              "var": "affection_yoshino",
+              "op": "+=",
+              "value": 0
+            }
+          ],
+          "target": "check_yoshino_special"
+        },
+        {
+          "text": "赠送隐藏的御守（需要信物）",
+          "lockedText": "需持有隐藏信物",
+          "condition": {
+            "var": "secret_charm",
+            "op": "==",
+            "value": true
+          },
+          "showWhenLocked": true,
+          "target": "check_yoshino_special"
+        }
+      ]
+    },
+    {
+      "type": "label",
+      "name": "check_yoshino_special"
+    },
+    {
+      "type": "set",
+      "var": "chapter",
+      "value": 5
+    },
+    {
+      "type": "if",
+      "branches": [
+        {
+          "condition": {
+            "all": [
+              {
+                "var": "route",
+                "op": "==",
+                "value": "yoshino"
+              },
+              {
+                "var": "affection_yoshino",
+                "op": ">=",
+                "value": 3
+              }
+            ]
+          },
+          "target": "yoshino_special"
+        }
+      ],
+      "defaultTarget": "yoshino_ending"
+    },
+    {
+      "type": "label",
+      "name": "yoshino_special"
+    },
+    {
+      "type": "character",
+      "action": "clearAll"
+    },
+    {
+      "type": "transition",
+      "effect": "crossfade",
+      "source": "original",
+      "src": "ev101a.pimg",
+      "isCg": true,
+      "diff": "Aa",
+      "fit": "cover",
+      "duration": 650
+    },
+    {
+      "type": "say",
+      "charId": "yoshino",
+      "speaker": "朝武芳乃",
+      "text": "……你总是这么让人安心。既然你这么说，那下次的茶点，可就由我亲自多准备一份了哦。"
+    },
+    {
+      "type": "jump",
+      "target": "yoshino_ending"
+    },
+    {
+      "type": "label",
+      "name": "yoshino_ending"
+    },
+    {
+      "type": "set",
+      "var": "chapter",
+      "value": 6
+    },
+    {
+      "type": "set",
+      "var": "ending",
+      "value": "ending_yoshino_shrine"
+    },
+    {
+      "type": "narrate",
+      "text": "【结局 1 · 暮色神社之约】灯影缓缓亮起，你与朝武芳乃并肩望向落日余晖，约定了下一次再访建实神社。"
+    },
+    {
+      "type": "audio",
+      "channel": "bgm",
+      "action": "stop",
+      "fadeOut": 700,
+      "waitForEnd": false
+    },
+    {
+      "type": "transition",
+      "effect": "fade_out",
+      "duration": 450
+    },
+    {
+      "type": "end",
+      "endingId": "ending_yoshino_shrine",
+      "title": "暮色神社之约"
+    },
+    {
+      "type": "label",
+      "name": "route_murasame"
+    },
+    {
+      "type": "set",
+      "var": "chapter",
+      "value": 4
+    },
+    {
+      "type": "character",
+      "charId": "yoshino",
+      "action": "hide"
+    },
+    {
+      "type": "audio",
+      "channel": "bgm",
+      "action": "play",
+      "source": "original",
+      "src": "BGM04.opus",
+      "volume": 65,
+      "fadeIn": 700,
+      "loop": true
+    },
+    {
+      "type": "transition",
+      "effect": "crossfade",
+      "source": "original",
+      "src": "街_甘味処A.png",
+      "duration": 600,
+      "easing": "easeInOut"
+    },
+    {
+      "type": "character",
+      "charId": "murasame",
+      "action": "show",
+      "pos": "center",
+      "dress": "katana",
+      "expression": "smile"
+    },
+    {
+      "type": "sound",
+      "source": "original",
+      "src": "sound/≪エフェクト10.ogg",
+      "volume": 75
+    },
+    {
+      "type": "say",
+      "charId": "murasame",
+      "speaker": "丛雨",
+      "text": "好耶！主人果然最懂吾辈！快看，抹茶白玉配红豆，光是闻着香气就觉得幸福感满满了！"
+    },
+    {
+      "type": "choice",
+      "prompt": "点心端上桌后，你想怎么回应丛雨？",
+      "defaultIndex": 0,
+      "options": [
+        {
+          "text": "把最大的一颗糯米团让给丛雨",
+          "set": [
+            {
+              "var": "affection_murasame",
+              "op": "+=",
+              "value": 1
+            }
+          ],
+          "target": "check_murasame_special"
+        },
+        {
+          "text": "提醒她慢点吃别呛到",
+          "set": [
+            {
+              "var": "affection_murasame",
+              "op": "+=",
+              "value": 0
+            }
+          ],
+          "target": "check_murasame_special"
+        }
+      ]
+    },
+    {
+      "type": "label",
+      "name": "check_murasame_special"
+    },
+    {
+      "type": "set",
+      "var": "chapter",
+      "value": 5
+    },
+    {
+      "type": "if",
+      "branches": [
+        {
+          "condition": {
+            "all": [
+              {
+                "var": "route",
+                "op": "==",
+                "value": "murasame"
+              },
+              {
+                "var": "affection_murasame",
+                "op": ">=",
+                "value": 3
+              }
+            ]
+          },
+          "target": "murasame_special"
+        }
+      ],
+      "defaultTarget": "murasame_ending"
+    },
+    {
+      "type": "label",
+      "name": "murasame_special"
+    },
+    {
+      "type": "transition",
+      "effect": "crossfade",
+      "source": "original",
+      "src": "朝武_リビングA.png",
+      "duration": 600,
+      "easing": "easeInOut"
+    },
+    {
+      "type": "expression",
+      "charId": "murasame",
+      "expression": "blush"
+    },
+    {
+      "type": "say",
+      "charId": "murasame",
+      "speaker": "丛雨",
+      "text": "唔……主人突然这么大方，吾辈都有点不好意思了。那、那作为回报，下次逛街吾辈也陪你一起去好了！"
+    },
+    {
+      "type": "jump",
+      "target": "murasame_ending"
+    },
+    {
+      "type": "label",
+      "name": "murasame_ending"
+    },
+    {
+      "type": "set",
+      "var": "chapter",
+      "value": 6
+    },
+    {
+      "type": "set",
+      "var": "ending",
+      "value": "ending_murasame_sweets"
+    },
+    {
+      "type": "narrate",
+      "text": "【结局 2 · 甘味处的微笑】茶杯中升起淡淡热气，你与丛雨伴着笑声告别了忙碌的一天，约定下次再来尝新点心。"
+    },
+    {
+      "type": "audio",
+      "channel": "bgm",
+      "action": "stop",
+      "fadeOut": 700,
+      "waitForEnd": false
+    },
+    {
+      "type": "transition",
+      "effect": "fade_out",
+      "duration": 450
+    },
+    {
+      "type": "end",
+      "endingId": "ending_murasame_sweets",
+      "title": "甘味处的微笑"
+    }
+  ]
+}

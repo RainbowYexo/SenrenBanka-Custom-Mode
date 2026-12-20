@@ -1,0 +1,59 @@
+# Changelog
+
+本项目遵循基于阶段迭代的变更记录规范。所有条目均以实际源码、配置与测试日志为依据。
+
+## [0.4.4] - 2026-12-20（阶段 4-4：剧情交互与双路线 Demo）
+### Added
+- 新增 `SenrenBankaCustomMod/engine/VariableManager.tjs`：支持 `local`/`global` 作用域、`int`/`real`/`String`/`bool`、算术与 `toggle` 运算、`valueVar` 及嵌套 `all`/`any`/`not` 复合条件，预留 `exportState()` / `importState()`。
+- 新增 `SenrenBankaCustomMod/engine/ChoiceManager.tjs`：复用原版 `image/select_normal.png` 与 `image/select_on.png`，支持 2～6 选项居中布局（`y=48..760`）、鼠标点击/悬停、键盘 `↑`/`↓`/`Enter`/`Space`/`ESC`、锁定项视觉与防连击锁。
+- 新增解耦引擎回归测试 `test_engine_regression.tjs` + `fixtures/regression_story.json`（同步更新 `test_story_engine.tjs`）。
+- 新增阶段 4-4 项目集成测试 `test_stage4_step4_integration.tjs`。
+### Changed
+- 升级 `StoryEngine.tjs` 委托 `VariableManager`，支持 `if.branches` + `defaultTarget`、`choice` 锁定/隐藏/默认项/取消与 `WaitManager` 事件联动。
+- 更新 `scripts/main.tjs` 接入 `VariableManager`、`ChoiceManager` 与 Auto/Skip 挂起逻辑。
+- 重建 `stories/demo/story.json` 为 6 幕双路线原创 Demo（`yoshino` / `murasame`，68 节点，10 标签，双结局）。
+### Tested
+- `engine_regression_test.log`: **PASS=24 FAIL=0**
+- `stage4_step4_integration.log`: **PASS=19 FAIL=0**
+
+## [0.4.3] - 2026-12-20（阶段 4-3：音频、转场与原版 UI）
+### Added
+- 新增 `SenrenBankaCustomMod/engine/WaitManager.tjs`：单共享 16ms `Timer`、6 类等待、幂等触发、暂停冻结、跳过与取消清理。
+- 新增 `SenrenBankaCustomMod/engine/AudioManager.tjs`：基于 `_SCMManagedSoundBuf extends WaveSoundBuffer(null)` 实现 BGM 淡入淡出/平滑切换、16 并发 SE 池、语音完成回调/跳过/重播、原版 `kag.bgm` 静音还原。
+- 新增 `SenrenBankaCustomMod/engine/OriginalUiRenderer.tjs`：通过 `PSDLayer` 复用 `uipsd/cn/window_cn.pimg`、`uipsd/cn/backlog_cn.pimg`、`image/sys/clickglyph.png` 与底栏 11 个快捷按钮。
+### Changed
+- 升级 `SceneManager.tjs` 复用固定 3 图层（`__bg_back__`/`__bg_front__`/`__fx_overlay__`），实现 `fade_in`/`fade_out`/`crossfade`/`dissolve`/`flash`/`shake` 与 4 种缓动。
+- 更新 `DialogueManager.tjs` 接入 `say.voice` 并支持可插拔渲染器。
+### Tested
+- `wait_manager_test.log`: **PASS=14 FAIL=0**
+- `audio_manager_test.log`: **PASS=10 FAIL=0**
+- `stage4_step3_test.log`: **PASS=18 FAIL=0**（含 100 次转场零泄漏）
+
+## [0.4.2-orig] - 2026-12-20（原版素材兼容与目录索引）
+### Added
+- 新增 `SenrenBankaCustomMod/engine/OriginalAssetAdapter.tjs`：解析原版 `*_info.txt`/`*_0.txt` 合成 `.tlg` 立绘（含腮红正片叠底）、通过 `PSDLayer.updateDisp()` 加载 `.pimg` 多层 CG、自动裁切背景左右 50px 透明边距、探测 `思源黑体 Medium`。
+- 新增 `SenrenBankaCustomMod/engine/OriginalAudioPreview.tjs`（后由 `AudioManager.tjs` 替代，现为遗留未加载模块）。
+- 建立 `SenrenBankaCustomMod/assets/original_asset_catalog.json`（623 条虚拟索引），并隔离 `assets/{original,custom,test}/`。
+### Tested
+- `original_demo_test.log`: **PASS=16 FAIL=0**
+
+## [0.4.2] - 2026-12-20（阶段 4-2：渲染与角色系统）
+### Added
+- 新增 `RenderAdapter.tjs`、`SceneManager.tjs`、`CharacterManager.tjs`、`DialogueManager.tjs`（含 `_SCMOverlayDialogueRenderer`）。
+### Fixed
+- 修复 `Layer.drawText` 传入 32 位 `0xAARRGGBB` 导致文字变黑的问题，统一改为 24 位 `0xRRGGBB`。
+### Tested
+- `stage4_step2_test.log`: **PASS=14 FAIL=0**
+
+## [0.4.1] - 2026-12-20（阶段 4-1：剧情核心）
+### Added
+- 新增 `CommandRegistry.tjs` 与 `StoryEngine.tjs`。
+- 新增 `docs/STORY_SCHEMA.md` 规范。
+- 建立标签索引、错误隔离与 200 步死循环防护。
+
+## [0.3.0] - 2026-12-20（阶段 1～3：启动入口、API 测绘与素材兼容）
+### Added
+- 验证通过官方 `%APPDATA%\YuzuSoft\SenrenBanka\senrenbanka.cfu` `startup=` 链式加载机制（零修改原版游戏目录）。
+- 新增 `bootstrap/{startup,compatibility,loader}.tjs`、`config/mod.json`、`enable_mod.ps1`、`disable_mod.ps1`。
+- 完成运行时 API 测绘（`docs/RUNTIME_API_REPORT.md`）与外部素材格式兼容矩阵（`docs/ASSET_COMPATIBILITY_REPORT.md`）。
+- 归档前期兼容性报告（`docs/COMPATIBILITY_REPORT.md`）。

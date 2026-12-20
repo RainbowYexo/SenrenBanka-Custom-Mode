@@ -1,0 +1,17 @@
+﻿{
+  "schemaVersion": 1,
+  "stories": [
+    {
+      "id": "demo",
+      "title": "暮色中的约定（双路线原创分支 Demo）",
+      "author": "SenrenBankaCustomMod",
+      "version": "4.0.0",
+      "format": "json",
+      "entry": "demo/story.json",
+      "baseDir": "demo/",
+      "cover": "",
+      "description": "六幕原创双路线分支 Demo：原版选项框 UI、好感度与多重条件判定、朝武芳乃与丛雨两条独立路线与双结局",
+      "enabled": true
+    }
+  ]
+}

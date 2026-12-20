@@ -1,0 +1,7 @@
+{
+  "ok": false,
+  "cfu_sha256_match": true,
+  "diffs": [
+    "CHANGED: plugin base={'is_dir': True, 'size': 0, 'mtime_ns': 1797736491996766100} cur={'is_dir': True, 'size': 0, 'mtime_ns': 1797737785948547700}"
+  ]
+}

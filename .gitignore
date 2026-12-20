@@ -1,0 +1,33 @@
+# Official game archives, assets, and extracted dumps
+*.xp3
+*.xp3.sig
+*.tlg
+*.pimg
+*.opus
+*.dmp
+SenrenBankaCustomMod/diagnostics/inspected/
+
+# Personal config, backups, baseline snapshots, and runtime logs
+SenrenBankaCustomMod/config/senrenbanka.cfu*
+diagnostics/backup/
+diagnostics/results/baseline_files.json
+diagnostics/results/*console*.log
+SenrenBankaCustomMod/diagnostics/*console*.log
+SenrenBankaCustomMod/diagnostics/api_map_runtime.log
+SenrenBankaCustomMod/logs/*.log
+
+# Independent save data (keep directory structure only)
+SenrenBankaCustomMod/saves/*
+!SenrenBankaCustomMod/saves/.gitkeep
+
+# Large uncompressed BMP screenshots (compact PNGs remain tracked)
+*.bmp
+
+# Python & native build caches/binaries
+__pycache__/
+*.pyc
+*.pyo
+build/
+*.tpm
+*.o
+*.obj

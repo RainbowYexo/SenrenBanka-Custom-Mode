@@ -1,0 +1,590 @@
+{
+  "game_dir": "D:\\Steam\\steamapps\\common\\SenrenBanka",
+  "exe": {
+    "size_bytes": 4583168,
+    "machine": "0x14c",
+    "arch": "x86-32",
+    "sections": [
+      {
+        "name": ".text",
+        "va": "0x1000",
+        "virtual_size": 2873100,
+        "raw_size": 2873344
+      },
+      {
+        "name": ".adata",
+        "va": "0x2bf000",
+        "virtual_size": 1520,
+        "raw_size": 1536
+      },
+      {
+        "name": ".rdata",
+        "va": "0x2c0000",
+        "virtual_size": 968696,
+        "raw_size": 968704
+      },
+      {
+        "name": ".data",
+        "va": "0x3ad000",
+        "virtual_size": 697120,
+        "raw_size": 41472
+      },
+      {
+        "name": ".rsrc",
+        "va": "0x458000",
+        "virtual_size": 219112,
+        "raw_size": 219136
+      },
+      {
+        "name": ".reloc",
+        "va": "0x48e000",
+        "virtual_size": 307294,
+        "raw_size": 307712
+      },
+      {
+        "name": ".bind",
+        "va": "0x4da000",
+        "virtual_size": 170240,
+        "raw_size": 170240
+      }
+    ],
+    "sig_exists": true,
+    "key_cli_options_found": [
+      "-about",
+      "-arg",
+      "-bitmapallocator",
+      "-bitmapheapsize",
+      "-contfreq",
+      "-data",
+      "-datapath",
+      "-debug",
+      "-evalcontext",
+      "-forcelog",
+      "-ghcompact",
+      "-logerror",
+      "-nosel",
+      "-padinterval",
+      "-readencoding",
+      "-sel",
+      "-startup",
+      "-uselfh",
+      "-wheel"
+    ]
+  },
+  "archives": [
+    {
+      "name": "adult.xp3",
+      "size_bytes": 850765370,
+      "sig_exists": false,
+      "header_type": "v2(ver=1,flags=0x80)",
+      "index_file_count": 861,
+      "encrypted_flag_count": 860,
+      "has_sen_chunk": true,
+      "hnfn_name_count": 860,
+      "plaintext_index_names": [],
+      "has_subdirectories": false,
+      "sample_names": [
+        "!scnlist_98.txt",
+        "!scnlist_99.txt",
+        "001・アーサー王ver1.07.ks.scn",
+        "002・祟り神ver1.08.ks.scn",
+        "003・巫女の秘密ver1.11.ks.scn",
+        "004・学院初日ver1.04.ks.scn",
+        "005・鍛錬ver1.04.ks.scn",
+        "006・レナ登場ver1.03.ks.scn"
+      ],
+      "startup_forensics": null
+    },
+    {
+      "name": "adult2.xp3",
+      "size_bytes": 1578705631,
+      "sig_exists": false,
+      "header_type": "v2(ver=1,flags=0x80)",
+      "index_file_count": 75,
+      "encrypted_flag_count": 74,
+      "has_sen_chunk": true,
+      "hnfn_name_count": 74,
+      "plaintext_index_names": [],
+      "has_subdirectories": false,
+      "sample_names": [
+        "ev103a.pimg",
+        "ev104a.pimg",
+        "ev109a.pimg",
+        "ev111a.pimg",
+        "ev111mm.pimg",
+        "ev112a.pimg",
+        "ev112mm.pimg",
+        "ev113_a.pimg"
+      ],
+      "startup_forensics": null
+    },
+    {
+      "name": "bgimage.xp3",
+      "size_bytes": 303776952,
+      "sig_exists": true,
+      "header_type": "v2(ver=1,flags=0x80)",
+      "index_file_count": 98,
+      "encrypted_flag_count": 97,
+      "has_sen_chunk": true,
+      "hnfn_name_count": 97,
+      "plaintext_index_names": [],
+      "has_subdirectories": false,
+      "sample_names": [
+        "ヒロイン_芦花の部屋A.png",
+        "ヒロイン_芦花の部屋C.png",
+        "ヒロイン_芦花の部屋D.png",
+        "ヒロイン_茉子の部屋A.png",
+        "ヒロイン_茉子の部屋D.png",
+        "学院_学院前A.png",
+        "学院_廊下A.png",
+        "学院_教室A.png"
+      ],
+      "startup_forensics": null
+    },
+    {
+      "name": "bgm.xp3",
+      "size_bytes": 263189917,
+      "sig_exists": true,
+      "header_type": "v2(ver=1,flags=0x80)",
+      "index_file_count": 104,
+      "encrypted_flag_count": 103,
+      "has_sen_chunk": true,
+      "hnfn_name_count": 103,
+      "plaintext_index_names": [],
+      "has_subdirectories": false,
+      "sample_names": [
+        "BGM01.opus",
+        "BGM01.opus.sli",
+        "BGM01i.opus",
+        "BGM01i.opus.sli",
+        "BGM02.opus",
+        "BGM02.opus.sli",
+        "BGM03.opus",
+        "BGM03.opus.sli"
+      ],
+      "startup_forensics": null
+    },
+    {
+      "name": "data.xp3",
+      "size_bytes": 1007286279,
+      "sig_exists": true,
+      "header_type": "v2(ver=1,flags=0x80)",
+      "index_file_count": 1278,
+      "encrypted_flag_count": 1277,
+      "has_sen_chunk": true,
+      "hnfn_name_count": 1276,
+      "plaintext_index_names": [
+        "startup.tjs"
+      ],
+      "has_subdirectories": true,
+      "sample_names": [
+        "AppConfig.tjs",
+        "currev.ini",
+        "font/LETS.txt",
+        "font/LETS_cn.txt",
+        "font/LETS_en.txt",
+        "font/LETS_tw.txt",
+        "font/MTL_NOTICE.txt",
+        "font/MTLc3m.ttf"
+      ],
+      "startup_forensics": {
+        "name": "startup.tjs",
+        "flags": "0x80000000",
+        "size": 316,
+        "magic_hex": "544a533231303000",
+        "magic_ascii": "TJS2100\u0000",
+        "contains_corrupted_msg": false,
+        "contains_corrupted_utf16": true,
+        "preview": "TJS2100.<...DATA................................g.l.o.b.a.l.(...s.t.a.r.t.u.p. .f.a.i.l.e.d.:. .c.o.r.r.u.p.t.e.d. .e.x."
+      }
+    },
+    {
+      "name": "evimage.xp3",
+      "size_bytes": 789239689,
+      "sig_exists": true,
+      "header_type": "v2(ver=1,flags=0x80)",
+      "index_file_count": 447,
+      "encrypted_flag_count": 446,
+      "has_sen_chunk": true,
+      "hnfn_name_count": 446,
+      "plaintext_index_names": [],
+      "has_subdirectories": true,
+      "sample_names": [
+        "END_normal.PNG",
+        "SD/SD001AA.PNG",
+        "SD/SD001BA.PNG",
+        "SD/SD001BB.PNG",
+        "SD/SD001CB.PNG",
+        "SD/SD001DC.PNG",
+        "SD/SD001EC.PNG",
+        "SD/SD001ED.PNG"
+      ],
+      "startup_forensics": null
+    },
+    {
+      "name": "fgimage.xp3",
+      "size_bytes": 352931287,
+      "sig_exists": true,
+      "header_type": "v2(ver=1,flags=0x80)",
+      "index_file_count": 1804,
+      "encrypted_flag_count": 1803,
+      "has_sen_chunk": true,
+      "hnfn_name_count": 1803,
+      "plaintext_index_names": [],
+      "has_subdirectories": true,
+      "sample_names": [
+        "face白狗a_info.txt",
+        "face白狛.stand",
+        "みづは.stand",
+        "みづはa_info.txt",
+        "ムラサメ.stand",
+        "ムラサメa_info.txt",
+        "ムラサメb_info.txt",
+        "レナ.stand"
+      ],
+      "startup_forensics": null
+    },
+    {
+      "name": "patch.xp3",
+      "size_bytes": 291227767,
+      "sig_exists": true,
+      "header_type": "v2(ver=1,flags=0x80)",
+      "index_file_count": 94,
+      "encrypted_flag_count": 93,
+      "has_sen_chunk": true,
+      "hnfn_name_count": 93,
+      "plaintext_index_names": [],
+      "has_subdirectories": false,
+      "sample_names": [
+        "001・アーサー王ver1.07.ks.scn",
+        "002・祟り神ver1.08.ks.scn",
+        "003・巫女の秘密ver1.11.ks.scn",
+        "004・学院初日ver1.04.ks.scn",
+        "005・鍛錬ver1.04.ks.scn",
+        "006・レナ登場ver1.03.ks.scn",
+        "007・レナ転入ver1.03.ks.scn",
+        "008・仕切り直しver1.02.ks.scn"
+      ],
+      "startup_forensics": null
+    },
+    {
+      "name": "patch_extra.xp3",
+      "size_bytes": 53781663,
+      "sig_exists": true,
+      "header_type": "v2(ver=1,flags=0x80)",
+      "index_file_count": 27,
+      "encrypted_flag_count": 26,
+      "has_sen_chunk": true,
+      "hnfn_name_count": 26,
+      "plaintext_index_names": [],
+      "has_subdirectories": false,
+      "sample_names": [
+        "001・アーサー王ver1.07.ks.scn",
+        "002・祟り神ver1.08.ks.scn",
+        "003・巫女の秘密ver1.11.ks.scn",
+        "006・レナ登場ver1.03.ks.scn",
+        "007・レナ転入ver1.03.ks.scn",
+        "008・仕切り直しver1.02.ks.scn",
+        "009・謎の欠片ver1.03.ks.scn",
+        "012・病床ver1.06.ks.scn"
+      ],
+      "startup_forensics": null
+    },
+    {
+      "name": "scn.xp3",
+      "size_bytes": 149277264,
+      "sig_exists": true,
+      "header_type": "v2(ver=1,flags=0x80)",
+      "index_file_count": 90,
+      "encrypted_flag_count": 89,
+      "has_sen_chunk": true,
+      "hnfn_name_count": 89,
+      "plaintext_index_names": [],
+      "has_subdirectories": false,
+      "sample_names": [
+        "001・アーサー王ver1.07.ks.scn",
+        "002・祟り神ver1.08.ks.scn",
+        "003・巫女の秘密ver1.11.ks.scn",
+        "004・学院初日ver1.04.ks.scn",
+        "005・鍛錬ver1.04.ks.scn",
+        "006・レナ登場ver1.03.ks.scn",
+        "007・レナ転入ver1.03.ks.scn",
+        "008・仕切り直しver1.02.ks.scn"
+      ],
+      "startup_forensics": null
+    },
+    {
+      "name": "steam.xp3",
+      "size_bytes": 15108,
+      "sig_exists": true,
+      "header_type": "v2(ver=1,flags=0x80)",
+      "index_file_count": 4,
+      "encrypted_flag_count": 3,
+      "has_sen_chunk": true,
+      "hnfn_name_count": 3,
+      "plaintext_index_names": [],
+      "has_subdirectories": false,
+      "sample_names": [
+        "achievement.ini",
+        "steam.tjs",
+        "steam_r18hack.tjs"
+      ],
+      "startup_forensics": null
+    },
+    {
+      "name": "video.xp3",
+      "size_bytes": 1819550428,
+      "sig_exists": true,
+      "header_type": "v2(ver=1,flags=0x80)",
+      "index_file_count": 15,
+      "encrypted_flag_count": 14,
+      "has_sen_chunk": true,
+      "hnfn_name_count": 14,
+      "plaintext_index_names": [],
+      "has_subdirectories": false,
+      "sample_names": [
+        "ED1_Yosh1080.wmv",
+        "ED2_Mako1080.wmv",
+        "ED3_Mura1080.wmv",
+        "ED4_Lena1080.wmv",
+        "ED5_Koha1080.wmv",
+        "ED6_Roka1080.wmv",
+        "OP_1080.wmv",
+        "en_ED1_Yosh1080.wmv"
+      ],
+      "startup_forensics": null
+    },
+    {
+      "name": "video2.xp3",
+      "size_bytes": 1760103913,
+      "sig_exists": true,
+      "header_type": "v2(ver=1,flags=0x80)",
+      "index_file_count": 15,
+      "encrypted_flag_count": 14,
+      "has_sen_chunk": true,
+      "hnfn_name_count": 14,
+      "plaintext_index_names": [],
+      "has_subdirectories": false,
+      "sample_names": [
+        "cn_ED1_Yosh1080.wmv",
+        "cn_ED2_Mako1080.wmv",
+        "cn_ED3_Mura1080.wmv",
+        "cn_ED4_Lena1080.wmv",
+        "cn_ED5_Koha1080.wmv",
+        "cn_ED6_Roka1080.wmv",
+        "cn_OP_1080.wmv",
+        "tw_ED1_Yosh1080.wmv"
+      ],
+      "startup_forensics": null
+    },
+    {
+      "name": "voice.xp3",
+      "size_bytes": 1292964454,
+      "sig_exists": true,
+      "header_type": "v2(ver=1,flags=0x80)",
+      "index_file_count": 43520,
+      "encrypted_flag_count": 43519,
+      "has_sen_chunk": true,
+      "hnfn_name_count": 43519,
+      "plaintext_index_names": [],
+      "has_subdirectories": false,
+      "sample_names": [
+        "akh108_001.ogg",
+        "akh108_002.ogg",
+        "akh108_002.ogg.sli",
+        "akh108_003.ogg",
+        "akh108_004.ogg",
+        "akh108_005.ogg",
+        "akh108_006.ogg",
+        "akh108_007.ogg"
+      ],
+      "startup_forensics": null
+    }
+  ],
+  "plugins": [
+    {
+      "name": "AlphaMovie.dll",
+      "size_bytes": 174080,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": true
+    },
+    {
+      "name": "extNagano.dll",
+      "size_bytes": 241664,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": true
+    },
+    {
+      "name": "extrans.dll",
+      "size_bytes": 237568,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": true
+    },
+    {
+      "name": "getLangName.dll",
+      "size_bytes": 59392,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": false
+    },
+    {
+      "name": "getSample.dll",
+      "size_bytes": 98304,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": true
+    },
+    {
+      "name": "k2compat.dll",
+      "size_bytes": 95232,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": true
+    },
+    {
+      "name": "kagexopt.dll",
+      "size_bytes": 65536,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": false
+    },
+    {
+      "name": "KAGParserEx.dll",
+      "size_bytes": 200704,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": true
+    },
+    {
+      "name": "krkrsteam.dll",
+      "size_bytes": 153600,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": true
+    },
+    {
+      "name": "krmovie.dll",
+      "size_bytes": 278528,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": false
+    },
+    {
+      "name": "layerExDraw.dll",
+      "size_bytes": 404480,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": true
+    },
+    {
+      "name": "lzfs.dll",
+      "size_bytes": 67072,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": false
+    },
+    {
+      "name": "menu.dll",
+      "size_bytes": 139264,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": true
+    },
+    {
+      "name": "motionplayer.dll",
+      "size_bytes": 1536000,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": true
+    },
+    {
+      "name": "motionplayer_nod3d.dll",
+      "size_bytes": 1198080,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": false
+    },
+    {
+      "name": "PackinOne.dll",
+      "size_bytes": 648192,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": true
+    },
+    {
+      "name": "psbfile.dll",
+      "size_bytes": 197120,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": true
+    },
+    {
+      "name": "psd.dll",
+      "size_bytes": 728064,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": false
+    },
+    {
+      "name": "SteamDrawDevice.dll",
+      "size_bytes": 150016,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": true
+    },
+    {
+      "name": "textrender.dll",
+      "size_bytes": 221696,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": true
+    },
+    {
+      "name": "win32dialog.dll",
+      "size_bytes": 305664,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": true
+    },
+    {
+      "name": "win32ole.dll",
+      "size_bytes": 229376,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": false
+    },
+    {
+      "name": "windowEx.dll",
+      "size_bytes": 220160,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": true
+    },
+    {
+      "name": "wuopus.dll",
+      "size_bytes": 281088,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": true
+    },
+    {
+      "name": "wuvorbis.dll",
+      "size_bytes": 526848,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": true
+    },
+    {
+      "name": "yuzuex.dll",
+      "size_bytes": 167424,
+      "arch": "x86-32",
+      "sig_exists": true,
+      "loaded_at_title_screen": false
+    }
+  ],
+  "plugin_count": 26,
+  "plugins_loaded_at_title": 18
+}

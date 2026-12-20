@@ -1,0 +1,18 @@
+﻿{
+  "schemaVersion": 1,
+  "enabled": true,
+  "hotkey": "F9",
+  "hotkeyVk": 120,
+  "enableTitleButton": true,
+  "autoSelfTestOnce": false,
+  "logLevel": "INFO",
+  "mods": [
+    {
+      "id": "demo_title_entry",
+      "name": "自定义模式入口 Demo",
+      "version": "0.3.0",
+      "entry": "scripts/main.tjs",
+      "enabled": true
+    }
+  ]
+}
