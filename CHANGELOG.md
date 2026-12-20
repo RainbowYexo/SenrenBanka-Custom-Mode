@@ -2,6 +2,29 @@
 
 本项目遵循基于阶段迭代的变更记录规范。所有条目均以实际源码、配置与测试日志为依据。
 
+## [0.4.5] - 2026-12-20（阶段 4-5：独立存档系统）
+### Added
+- 新增项目管理文档 `PROJECT_HANDOFF.md`、`CHANGELOG.md`、`README.md` 与 `.gitignore`，初始化 Git 仓库并建立阶段 4-4 基线提交。
+- 新增 `SenrenBankaCustomMod/diagnostics/probe_save_io_{write,read}.tjs` 完成 TJS2 实机写盘探针，确认 `Array.save` 输出 UTF-16LE BOM、`Array.load` 同时兼容 UTF-16LE BOM 与外部 UTF-8 BOM、`Storages.deleteFile`/`copyFile` 可用、`Layer.saveLayerImage` 支持 `320×180` 缩略图。
+- 新增 `SenrenBankaCustomMod/engine/SaveManager.tjs`（含 `global._SCMJsonStringify`）：12 常规槽 + `quick` + `auto`、`saveSchemaVersion: 1`、`320×180` 缩略图捕获与降级、`.tmp` 原子校验写入、`simulateWriteFailure` 故障注入钩子、坏档/版本不兼容/剧情不匹配隔离及 `isLoading` 防误自动存档锁。
+- 新增阶段 4-5 实机测试套件 `test_stage4_step5_save.tjs` 与 `test_stage4_step5_restart.tjs` 及报告 `docs/STAGE4_STEP5_REPORT.md`。
+### Changed
+- `RenderAdapter.tjs`：`_compositeChildren` 支持 `excludeSet`，新增 `captureStageThumbnailBmp()`。
+- `StoryEngine.tjs`：修复 `importState()` 清理残留选择/等待态及 `globalVars` 重复导入问题，新增 `restoreWaitNodeIfNeeded()`。
+- `SceneManager.tjs`：追踪资源来源/差分/适配模式与特效黑幕状态，新增 `exportState()` / `restoreState()`。
+- `CharacterManager.tjs`：清理双倍空行，追踪 `source`/`diff`/`explicitSrc`，新增 `exportState()` / `restoreState()`。
+- `AudioManager.tjs`：修复 `bgmSource` 未更新问题并追踪 `bgmRawSrc` 与语音元数据，新增 `exportState()` / `restoreState()`。
+- `DialogueManager.tjs`：历史记录保留 `charId`/`voice`/`voiceSource`，新增 `exportHistory()` / `importHistory()` / `exportState()` / `restoreState()`（不重复写入 Backlog）。
+- `OriginalUiRenderer.tjs`：新增独立存取档面板（12 槽网格 + `Q.SAVE`/`AUTO`）与覆盖/读取确认弹窗。
+- `scripts/main.tjs`（`v0.4.5`）：接线 `Q.SAVE`/`Q.LOAD`/`SAVE`/`LOAD`、选项自动存档与 `ESC`/右键分层关闭。
+### Fixed
+- 修复 `OriginalUiRenderer.tjs` 的 `Layer` 子类 `_SCMSaveSlotCard` 内 `new Layer(...)` 误解析为自身构造函数导致 `Called method is not implemented` 的问题（改为 `new global.Layer(...)`）。
+### Tested
+- `engine_regression_test.log`: **PASS=24 FAIL=0**
+- `stage4_step4_integration.log`: **PASS=19 FAIL=0**
+- `stage4_step5_save_test.log`: **PASS=19 FAIL=0**
+- `stage4_step5_restart_test.log`: **PASS=4 FAIL=0**
+
 ## [0.4.4] - 2026-12-20（阶段 4-4：剧情交互与双路线 Demo）
 ### Added
 - 新增 `SenrenBankaCustomMod/engine/VariableManager.tjs`：支持 `local`/`global` 作用域、`int`/`real`/`String`/`bool`、算术与 `toggle` 运算、`valueVar` 及嵌套 `all`/`any`/`not` 复合条件，预留 `exportState()` / `importState()`。

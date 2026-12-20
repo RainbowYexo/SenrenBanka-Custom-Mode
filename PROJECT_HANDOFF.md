@@ -1,7 +1,7 @@
 # SenrenBanka Custom Mode — 项目交接文档 (`PROJECT_HANDOFF.md`)
 
 > **最后更新**：2026-12-20  
-> **当前版本**：`0.4.4`（阶段 4-4 已完成；准备进入阶段 4-5 独立存档系统）  
+> **当前版本**：`0.4.5`（阶段 4-5 独立存档系统已完成；准备进入阶段 5 Web 可视化剧情编辑器）  
 > **目标游戏**：Steam 正版《千恋＊万花》（AppID `1144400`，含官方补丁）  
 > **新对话接手顺序**：先读本文件与 [`CHANGELOG.md`](./CHANGELOG.md)，再核对实际源码、测试日志与 `git status`。
 
@@ -50,7 +50,8 @@ D:\Projects\Senrenbanka/
 │   ├── STORY_SCHEMA.md
 │   ├── STAGE4_STEP2_REPORT.md
 │   ├── STAGE4_STEP3_REPORT.md
-│   └── STAGE4_STEP4_REPORT.md
+│   ├── STAGE4_STEP4_REPORT.md
+│   └── STAGE4_STEP5_REPORT.md
 ├── SenrenBankaCustomMod/
 │   ├── bootstrap/
 │   │   ├── startup.tjs                      # _SCMRoot 引导入口 (0.3.0-phase3)
@@ -68,10 +69,11 @@ D:\Projects\Senrenbanka/
 │   │   ├── DialogueManager.tjs              # 打字机、禁则换行、say.voice、500 条 history
 │   │   ├── ChoiceManager.tjs                # 复用原版 select_normal/on.png、2-6 选项交互 UI
 │   │   ├── AudioManager.tjs                 # BGM/16 并发 SE/Voice、原版 kag.bgm 静音还原
-│   │   ├── OriginalUiRenderer.tjs           # 复用 window_cn.pimg / backlog_cn.pimg / clickglyph.png
+│   │   ├── OriginalUiRenderer.tjs           # 复用 window_cn.pimg / backlog_cn.pimg / clickglyph.png + 独立存取档面板
+│   │   ├── SaveManager.tjs                  # 独立 JSON 存档（12+Q+AUTO、320x180 缩略图、原子校验）
 │   │   └── OriginalAudioPreview.tjs         # [遗留/未加载] 阶段 4-2 临时音频预览模块
 │   ├── scripts/
-│   │   └── main.tjs                         # _SCMStoryApp (v0.4.4) 主入口
+│   │   └── main.tjs                         # _SCMStoryApp (v0.4.5) 主入口
 │   ├── stories/
 │   │   ├── manifest.json                    # 注册正式 demo (v4.0.0)
 │   │   └── demo/
@@ -98,6 +100,7 @@ D:\Projects\Senrenbanka/
 - **原版素材集成**：`OriginalAssetAdapter.tjs`、`assets/original_asset_catalog.json`（623 条：`background` 97 / `cg` 53 / `character_stand` 23 / `bgm` 55 / `se` 388 / `voice` 6 / `ui_font` 1；验证状态：`render_verified` 29 / `load_verified` 9 / `path_verified` 4 / `metadata_only` 581）。
 - **阶段 4-3（音频、转场与原版 UI）**：`AudioManager.tjs`、`WaitManager.tjs`、6 种转场（`fade_in`/`fade_out`/`crossfade`/`dissolve`/`flash`/`shake`）、`OriginalUiRenderer.tjs`（官方 `window_cn.pimg`、`backlog_cn.pimg`、`clickglyph.png` 与底栏 11 快捷按钮）。
 - **阶段 4-4（剧情交互与双路线 Demo）**：`VariableManager.tjs`、`ChoiceManager.tjs`（官方 `select_normal.png`/`select_on.png`）、解耦引擎回归测试与阶段 4-4 项目集成测试、正式 6 幕双路线原创 Demo。
+- **阶段 4-5（独立存档系统）**：建立 Git 基线仓库与交接文档；完成 TJS2 实机写盘探针（确认 `Array.save` 写 UTF-16LE BOM、`copyFile`/`deleteFile` 可用）；补齐 6 个核心模块 `exportState`/`restoreState`；实现 `SaveManager.tjs`（12 常规 + `quick` + `auto`、`320×180` 缩略图、原子写入校验、坏档与版本不兼容隔离）及原版风格存取档面板与确认框。
 
 ## 6. 核心模块与真实公共接口
 
@@ -106,16 +109,17 @@ D:\Projects\Senrenbanka/
 | `bootstrap/loader.tjs` | `global._SCMJsonParser` / `_SCMLoader` | `parseVal()`, `registerMod()`, `loadConfig()`, `installHooks()` |
 | `engine/CommandRegistry.tjs` | `CommandRegistryClass` | `register(cmdType, handlerFn, meta)`, `unregister()`, `has()`, `list()`, `dispatch(cmdType, engine, node)` |
 | `engine/VariableManager.tjs` | `VariableManagerClass` | `resetLocal()`, `hasVar()`, `getVar()`, `setVar(name, val, scope, op)`, `evalCondition(cond)`, `exportState()`, `importState(snap)` |
-| `engine/StoryEngine.tjs` | `StoryEngineClass` | `attachWaitManager()`, `loadManifest()`, `loadStoryFromFile()`, `loadStoryFromData()`, `start()`, `step()`, `continueRun()`, `advance()`, `notifyCommandComplete()`, `selectChoice()`, `cancelChoice()`, `pause()`, `resume()`, `stop()`, `resolveAssetPath()`, `resolveOriginalStorage()`, `exportState()`, `importState()` |
+| `engine/StoryEngine.tjs` | `StoryEngineClass` | `attachWaitManager()`, `loadManifest()`, `loadStoryFromFile()`, `loadStoryFromData()`, `start()`, `step()`, `continueRun()`, `advance()`, `notifyCommandComplete()`, `selectChoice()`, `cancelChoice()`, `pause()`, `resume()`, `stop()`, `resolveAssetPath()`, `resolveOriginalStorage()`, `exportState()`, `importState()`, `restoreWaitNodeIfNeeded()` |
 | `engine/WaitManager.tjs` | `WaitManagerClass` / `WaitStoryBridgeClass` | `waitTimeout()`, `waitClick()`, `waitDialogue()`, `waitAnimation()`, `waitAudio()`, `waitEvent()`, `notify*()`, `emitEvent()`, `skip()`, `skipActiveSkippable()`, `cancel()`, `cancelAll()`, `pause()`, `resume()`, `registerCommands()`, `dispose()` |
-| `engine/RenderAdapter.tjs` | `RenderAdapterClass` | `init()`, `ensureReady()`, `createLayer()`, `hasLayer()`, `getLayer()`, `loadLayerImage()`, `setLayerPos/Visible/Opacity/Z()`, `destroyLayer()`, `clearAll()`, `captureStageBmp()`, `getStats()`, `dispose()` |
+| `engine/RenderAdapter.tjs` | `RenderAdapterClass` | `init()`, `ensureReady()`, `createLayer()`, `hasLayer()`, `getLayer()`, `loadLayerImage()`, `setLayerPos/Visible/Opacity/Z()`, `destroyLayer()`, `clearAll()`, `captureStageBmp()`, `captureStageThumbnailBmp()`, `getStats()`, `dispose()` |
 | `engine/OriginalAssetAdapter.tjs` | `OriginalAssetAdapterClass` | `resolveOriginalStorage()`, `getNativeUiFontFace()`, `parseInfoFile()`, `parseLayoutFile()`, `renderStandToLayer()`, `loadCgToLayer()`, `clearCache()`, `dispose()` |
-| `engine/SceneManager.tjs` | `SceneManagerClass` | `attachWaitManager()`, `attachCharacterManager()`, `startTransition()`, `stepTransitionManual()`, `interruptTransition()`, `setBackgroundColor()`, `pause()`, `resume()`, `getState()`, `registerCommands()`, `clear()`, `dispose()` |
-| `engine/CharacterManager.tjs` | `CharacterManagerClass` | `registerCommands()`, `hideAll()`, `getCharacterState()`, `getAllCharacterStates()`, `getActiveCount()`, `clear()`, `dispose()` |
-| `engine/AudioManager.tjs` | `AudioManagerClass` | `muteOriginalGameBgm()`, `restoreOriginalGameBgm()`, `playBgm()`, `switchBgm()`, `stopBgm()`, `setBgmVolume()`, `pauseBgm()`, `resumeBgm()`, `playSe()`, `stopSe()`, `stopAllSe()`, `playVoice()`, `replayLastVoice()`, `skipVoice()`, `stopVoice()`, `pauseAll()`, `resumeAll()`, `registerCommands()`, `stopAll()`, `dispose()` |
-| `engine/DialogueManager.tjs` | `DialogueManagerClass` / `DialogueRendererOverlayClass` | `attachAudioManager()`, `setRenderer()`, `registerCommands()`, `fastComplete()`, `onUserAdvance()`, `pause()`, `resume()`, `hide()`, `getState()`, `clear()`, `dispose()` |
+| `engine/SceneManager.tjs` | `SceneManagerClass` | `attachWaitManager()`, `attachCharacterManager()`, `startTransition()`, `stepTransitionManual()`, `interruptTransition()`, `setBackgroundColor()`, `pause()`, `resume()`, `getState()`, `exportState()`, `restoreState()`, `registerCommands()`, `clear()`, `dispose()` |
+| `engine/CharacterManager.tjs` | `CharacterManagerClass` | `registerCommands()`, `hideAll()`, `getCharacterState()`, `getAllCharacterStates()`, `exportState()`, `restoreState()`, `getActiveCount()`, `clear()`, `dispose()` |
+| `engine/AudioManager.tjs` | `AudioManagerClass` | `muteOriginalGameBgm()`, `restoreOriginalGameBgm()`, `playBgm()`, `switchBgm()`, `stopBgm()`, `setBgmVolume()`, `pauseBgm()`, `resumeBgm()`, `playSe()`, `stopSe()`, `stopAllSe()`, `playVoice()`, `replayLastVoice()`, `skipVoice()`, `stopVoice()`, `pauseAll()`, `resumeAll()`, `exportState()`, `restoreState()`, `registerCommands()`, `stopAll()`, `dispose()` |
+| `engine/DialogueManager.tjs` | `DialogueManagerClass` / `DialogueRendererOverlayClass` | `attachAudioManager()`, `setRenderer()`, `registerCommands()`, `fastComplete()`, `onUserAdvance()`, `pause()`, `resume()`, `hide()`, `getState()`, `exportHistory()`, `importHistory()`, `exportState()`, `restoreState()`, `clear()`, `dispose()` |
 | `engine/ChoiceManager.tjs` | `ChoiceManagerClass` / `ChoicePromptBridgeClass` | `showChoices()`, `setSelectedIndex()`, `moveSelection()`, `clickOption()`, `confirmSelected()`, `tryCancel()`, `pause()`, `resume()`, `close()`, `clear()`, `dispose()` |
-| `engine/OriginalUiRenderer.tjs` | `OriginalUiDialogueRendererClass` | `setActionCallback()`, `setQuickButtonActive()`, `ensureCreated()`, `render()`, `showToast()`, `openBacklog()`, `closeBacklog()`, `setHidden()`, `hide()`, `clear()` |
+| `engine/OriginalUiRenderer.tjs` | `OriginalUiDialogueRendererClass` | `setActionCallback()`, `setQuickButtonActive()`, `ensureCreated()`, `render()`, `showToast()`, `openBacklog()`, `closeBacklog()`, `openSavePanel()`, `refreshSavePanel()`, `closeSavePanel()`, `openConfirm()`, `closeConfirm()`, `setHidden()`, `hide()`, `clear()` |
+| `engine/SaveManager.tjs` | `SaveManagerClass` / `global._SCMJsonStringify` | `attach()`, `saveSlot()`, `loadSlot()`, `quickSave()`, `quickLoad()`, `autoSave()`, `getSlotMeta()`, `listSlots()`, `listAllSlots()`, `deleteSlot()`, `getStats()`, `dispose()` |
 | `scripts/main.tjs` | `_SCMStoryApp` (`global.SenrenCustomMod.demo`) | `open()`, `close()`, `togglePause()`, `onTitleState()`, `onKeyDown()` |
 
 **返回值契约**（`CommandRegistry` / `StoryEngine`）：`"continue"` | `"wait"` | `"jumped"` | `"ended"` | `"error_skip"`。
@@ -140,7 +144,8 @@ D:\Projects\Senrenbanka/
   - `Layer.drawText` 颜色参数为 **24 位 `0xRRGGBB`**（传 `0xAARRGGBB` 会变黑）。
   - `WaveSoundBuffer` 构造须传 `null`（`new WaveSoundBuffer(null)`），`totalTime` 须在 `play()` 后读取。
   - `PSDLayer` 切换图层后必须调用 `updateDisp()` 才能合成真实像素。
-  - `System.createDirectory` 在此引擎构建中为 `undefined`。
+  - `System.createDirectory` 在此引擎构建中为 `undefined`；但 `Array.save()` 实测会自动创建缺失父目录，且默认写入 **UTF-16LE with BOM**（`"utf8"`/`"utf-8"` 亦然），`Array.save2` 写 ANSI/GBK 勿用，`"\ufeff"` 在 TJS2 中无效勿用；`Storages.deleteFile`/`copyFile` 可用，`Storages.renameFile` 为 `undefined`。
+  - 在 `Layer` 子类方法内部实例化临时图层须使用 `new global.Layer(...)`，否则 `new Layer(...)` 会解析为自身构造函数并报 `Called method is not implemented`。
   - TJS2 中 `true`/`false` 的 `typeof` 为 `Integer`（`1`/`0`）；区分容器类型请用 `instanceof "Array"` / `instanceof "Dictionary"`。
   - **推荐外部素材格式**：图片 `PNG`/`JPEG`（勿直接用 `WebP`）；音频 `OGG`/`OPUS`/`WAV`（勿直接用 `MP3`）。
 
@@ -148,6 +153,9 @@ D:\Projects\Senrenbanka/
 
 | 测试套 | 日志路径 | 结果 |
 | :--- | :--- | :--- |
+| 阶段 4-5 独立存档实机测试（T01–T17, T19–T20） | `SenrenBankaCustomMod/diagnostics/stage4_step5_save_test.log` | **PASS=19 FAIL=0** |
+| 阶段 4-5 重启恢复测试（T18a–T18d） | `SenrenBankaCustomMod/diagnostics/stage4_step5_restart_test.log` | **PASS=4 FAIL=0** |
+| 阶段 4-5 TJS2 写盘探针（Run 1/2） | `SenrenBankaCustomMod/diagnostics/save_io_probe.log` / `save_io_probe_restart.log` | 已验证 |
 | 阶段 4-4 解耦引擎回归测试 | `SenrenBankaCustomMod/diagnostics/engine_regression_test.log` | **PASS=24 FAIL=0** |
 | 阶段 4-4 项目集成测试（实机） | `SenrenBankaCustomMod/diagnostics/stage4_step4_integration.log` | **PASS=19 FAIL=0** |
 | 阶段 4-3 音频/转场/UI 测试 | `SenrenBankaCustomMod/diagnostics/stage4_step3_test.log` | **PASS=18 FAIL=0** |
@@ -159,19 +167,18 @@ D:\Projects\Senrenbanka/
 
 ## 10. 已知问题（审计记录）
 
-1. `AudioManager.bgmSource` 虽已声明但此前未在 `playBgm`/`switchBgm`/`handleAudio` 中更新（阶段 4-5 修复）。
-2. `StoryEngine.importState()` 未清空残留选择/等待态，且 `globalVars` 导入逻辑有重复（阶段 4-5 修复）。
-3. `SceneManager`/`CharacterManager`/`AudioManager`/`DialogueManager` 尚缺完整序列化/恢复接口（阶段 4-5 补齐）。
+1. ~~`AudioManager.bgmSource` 未更新~~（已在阶段 4-5 修复）。
+2. ~~`StoryEngine.importState()` 状态残留与重复导入~~（已在阶段 4-5 修复）。
+3. ~~各模块缺序列化/恢复接口~~（已在阶段 4-5 补齐）。
 4. `WaitManager.handleWait` 仅读取 `node.duration`，未兼容 `STORY_SCHEMA.md` 旧示例字段 `node.ms`。
 5. `StoryEngine.selectChoice` 中选项 `set` 数组尚未支持 `valueVar`/`valueScope`。
-6. `CharacterManager.tjs` 存在历史脚本引入的双倍空行；`action: "move"` 动画未实现。
+6. ~~`CharacterManager.tjs` 双倍空行~~（已在阶段 4-5 清理）；`action: "move"` 动画未实现。
 7. `OriginalAudioPreview.tjs` 为阶段 4-2 遗留模块，主程序不再加载。
 8. 部分脚本存在硬编码路径（`d:/Projects/Senrenbanka/...`、`C:\Users\yexo\...`）。
-9. `main.tjs` / `config/mod.json` / `bootstrap/startup.tjs` 部分名称文案或版本号滞后于阶段 4-4（阶段 4-5 同步更新 `main.tjs`）。
+9. `config/mod.json` 与 `bootstrap/startup.tjs` 部分版本号仍停留在 `0.3.0`。
 10. `diagnostics/results/baseline_files.json` 记录的 `cfu.sha256` 是启用 MOD 态而非原始 `.orig`（还原请以 `disable_mod.ps1` + `senrenbanka.cfu.orig` 为准）。
 
 ## 11. 下一阶段任务
 
-- **阶段 4-5（进行中）**：独立存档系统（TJS2 实机写盘探针 -> 模块状态接口补齐 -> `SaveManager.tjs` -> UI 接入 -> 20 项实机验证 + 24/19 回归）。
-- **阶段 5**：Web 可视化剧情编辑器（节点/对话/角色表情/原版素材浏览/音频/分支图/变量/JSON 导入导出/校验）。
+- **阶段 5**：Web 可视化剧情编辑器（节点/对话/角色表情/原版素材浏览/音频/分支图/变量/JSON 导入导出/实时预览/校验；注意导出 UTF-8 BOM 或读取 UTF-16LE BOM 存档）。
 - **阶段 6**：项目整合与完整多场景原创 Demo。
