@@ -60,7 +60,8 @@ class TestStage5Step3(unittest.TestCase):
             USER_PREFS_PATH.unlink()
 
     def test_01_version_and_categories(self) -> None:
-        self.assertEqual(EDITOR_VERSION, "0.5.3")
+        parts = tuple(int(x) for x in EDITOR_VERSION.split("."))
+        self.assertGreaterEqual(parts, (0, 5, 3))
         code, cats = http_json(self.base_url, "GET", "/api/assets/categories?storyId=demo")
         self.assertEqual(code, 200)
         self.assertEqual(cats["total"], 623)

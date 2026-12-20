@@ -7,6 +7,7 @@ import { mountAssetBrowser } from "../components/asset_browser.js";
 import { mountNodeWorkspace } from "../components/node_workspace.js";
 import { mountPropertyPanel } from "../components/property_panel.js";
 import { mountDiagnosticsPanel } from "../components/diagnostics_panel.js";
+import { mountPreviewDebugger } from "./preview/preview_controls.js";
 
 const store = createStore();
 const toastContainer = document.getElementById("toast-container");
@@ -484,6 +485,7 @@ const actions = {
   imagePreview,
   audioPreview,
   bindAssetInteractive,
+  openPreview: (startIdx = null) => previewDebugger?.open(startIdx),
   showNewStoryModal,
   showDuplicateStoryModal,
   showDeleteImpactModal,
@@ -592,6 +594,7 @@ mountDiagnosticsPanel(
   store,
   actions
 );
+const previewDebugger = mountPreviewDebugger(store, actions);
 
 // Initial load
 (async () => {

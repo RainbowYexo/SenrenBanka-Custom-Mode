@@ -59,6 +59,8 @@ export function createStore() {
     recent: { assets: [], audio: [], characters: [] },
     previewBridge: { online: false, reason: "" },
     assetStudioOpen: false,
+    activeDebugIndex: null,
+    highlightErrorField: null,
     get selectedIndex() {
       return state.selectedIndices.length > 0 ? state.selectedIndices[state.selectedIndices.length - 1] : null;
     },
@@ -442,6 +444,38 @@ export function createStore() {
       history.push(snapshot("拖入素材新建节点"), "拖入素材新建节点");
       emit("structureChange");
       return res;
+    },
+
+    toggleBreakpoint(idx) {
+      if (!state.editor) return false;
+      if (!Array.isArray(state.editor.breakpoints)) state.editor.breakpoints = [];
+      const uid = getNodeUid(state.editor, idx);
+      const exists = state.editor.breakpoints.includes(uid);
+      if (exists) state.editor.breakpoints = state.editor.breakpoints.filter((x) => x !== uid);
+      else state.editor.breakpoints.push(uid);
+      state.dirtyEditor = true;
+      emit("layout");
+      return !exists;
+    },
+
+    hasBreakpoint(idx) {
+      if (!Array.isArray(state.editor?.breakpoints)) return false;
+      const uid = getNodeUid(state.editor, idx);
+      return state.editor.breakpoints.includes(uid);
+    },
+
+    removeBreakpointUid(uid) {
+      if (!Array.isArray(state.editor?.breakpoints)) return;
+      state.editor.breakpoints = state.editor.breakpoints.filter((x) => x !== uid);
+      state.dirtyEditor = true;
+      emit("layout");
+    },
+
+    clearBreakpoints() {
+      if (!state.editor) return;
+      state.editor.breakpoints = [];
+      state.dirtyEditor = true;
+      emit("layout");
     },
 
     undo() {

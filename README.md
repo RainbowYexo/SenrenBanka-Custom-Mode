@@ -30,20 +30,20 @@
 - `H`：隐藏 / 显示对话框 UI
 - `ESC` / `右键`：关闭当前面板或退出自定义模式并返回原版标题界面
 
-## Web 可视化剧情编辑器（阶段 5-3，v0.5.3）
+## Web 可视化剧情编辑器（阶段 5-4，v0.5.4）
 
 ```powershell
 python editor/server/server.py --port 18450
 ```
 
-在浏览器打开 `http://127.0.0.1:18450/`。支持 16 类指令可视化节点画布、SVG 贝塞尔分支连线、撤销/重做、**三栏原版素材工作室（623 条索引、角色四级关联、分页/中/日/ID 搜索、收藏与最近使用、拖拽绑定节点）**。
+在浏览器打开 `http://127.0.0.1:18450/`。支持 16 类指令可视化节点画布、SVG 贝塞尔分支连线、撤销/重做、**三栏原版素材工作室**、**16:9 Web 实时模拟预览与调试器（变量监视、执行轨迹、断点、单步/回退、错误定位）** 以及 **受控 Steam 实机测试运行器**（独立临时副本，自动清理并还原配置）。
 
 如需在浏览器内启用原版 XP3 立绘/背景/CG 实时透明预览与 BGM/SE/Voice 试听，可用 Steam 预览桥接启动游戏：
 ```powershell
 .\enable_mod.ps1 -StartupScript "D:\Projects\Senrenbanka\SenrenBankaCustomMod\diagnostics\run_preview_bridge.tjs"
 ```
 
-编辑器严格保持双文件分离：`story.json`（纯运行时 UTF-8 BOM）与 `story.editor.json`（画布布局元数据），绝不复制或重打包任何官方素材。详见 [`editor/README.md`](./editor/README.md)、[`docs/NODE_EDITOR_ARCHITECTURE.md`](./docs/NODE_EDITOR_ARCHITECTURE.md) 与 [`docs/ASSET_BROWSER_ARCHITECTURE.md`](./docs/ASSET_BROWSER_ARCHITECTURE.md)。
+编辑器严格保持双文件分离：`story.json`（纯运行时 UTF-8 BOM）与 `story.editor.json`（画布布局与断点元数据），绝不复制或重打包任何官方素材。详见 [`editor/README.md`](./editor/README.md)、[`docs/NODE_EDITOR_ARCHITECTURE.md`](./docs/NODE_EDITOR_ARCHITECTURE.md)、[`docs/ASSET_BROWSER_ARCHITECTURE.md`](./docs/ASSET_BROWSER_ARCHITECTURE.md) 与 [`docs/PREVIEW_DEBUGGER_ARCHITECTURE.md`](./docs/PREVIEW_DEBUGGER_ARCHITECTURE.md)。
 
 ## 禁用与还原
 

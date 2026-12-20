@@ -136,6 +136,10 @@ def _normalize_editor_meta(story_id: str, editor_data: dict[str, Any]) -> dict[s
     }
     if isinstance(editor_data.get("nodeOrder"), list):
         out["nodeOrder"] = [str(k) for k in editor_data["nodeOrder"] if isinstance(k, str) and k.strip()]
+    if isinstance(editor_data.get("breakpoints"), list):
+        out["breakpoints"] = list(dict.fromkeys(str(k) for k in editor_data["breakpoints"] if isinstance(k, str) and k.strip()))
+    else:
+        out["breakpoints"] = []
     return out
 
 

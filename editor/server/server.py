@@ -44,6 +44,7 @@ from editor.server.preview_bridge import (
     request_audio_preview,
     request_image_preview,
 )
+from editor.server.steam_test_runner import get_last_report, run_steam_live_test
 from editor.server.config import (
     CATALOG_PATH,
     CUSTOM_ASSETS_ROOT,
@@ -207,6 +208,10 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, get_bridge_status())
                 return
 
+            if path == "/api/preview/steam/last-report":
+                self._send_json(HTTPStatus.OK, {"report": get_last_report()})
+                return
+
             if path.startswith("/api/assets/preview/frame/"):
                 token = path[len("/api/assets/preview/frame/"):]
                 frame = get_frame_bytes(token)
@@ -360,6 +365,25 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
                     self._send_json(422, {"ok": False, "code": pe.code, "error": str(pe), "verificationStatus": "metadata_only"})
                     return
                 self._send_json(HTTPStatus.OK, res)
+                return
+
+            if path == "/api/preview/steam/run":
+                if not isinstance(body, dict):
+                    raise ValueError("JSON body must be an object")
+                story_payload = body.get("story")
+                if not isinstance(story_payload, dict):
+                    raise ValueError("POST body must contain 'story' object")
+                try:
+                    rep = run_steam_live_test(
+                        story_data=story_payload,
+                        source_story_id=str(body.get("sourceStoryId") or story_payload.get("id") or "demo"),
+                        route_choices=body.get("routeChoices") if isinstance(body.get("routeChoices"), list) else None,
+                    )
+                except ValueError as ve:
+                    vrep = validate_story(story_payload, get_catalog_path_index())
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(ve), "validation": vrep})
+                    return
+                self._send_json(HTTPStatus.OK, rep)
                 return
 
             if path == "/api/assets/preview/audio":

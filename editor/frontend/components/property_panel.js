@@ -538,6 +538,18 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
     `;
 
     bindEvents(idx);
+
+    // Highlight specific parameter field when jumped from Debugger Error Locator
+    const hf = store.state.highlightErrorField;
+    if (hf && hf.nodeIndex === idx && hf.field) {
+      const targetInp = bodyEl.querySelector(`[data-prop="${CSS.escape(hf.field)}"]`);
+      if (targetInp) {
+        targetInp.classList.add("field-error-highlight");
+        targetInp.scrollIntoView({ behavior: "smooth", block: "center" });
+        setTimeout(() => targetInp.classList.remove("field-error-highlight"), 2800);
+      }
+      store.state.highlightErrorField = null;
+    }
   }
 
   function bindEvents(idx) {

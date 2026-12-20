@@ -92,5 +92,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ action, ...payload }),
     }),
+  runSteamPreviewTest: (payload) =>
+    requestJson("/api/preview/steam/run", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getLastSteamPreviewReport: () => requestJson("/api/preview/steam/last-report"),
   getCustomAssets: () => requestJson("/api/assets/custom"),
 };

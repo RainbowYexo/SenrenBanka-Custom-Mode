@@ -16,6 +16,7 @@ VALID_COMMANDS = {
 
 EDITOR_POLLUTION_KEYS = {
     "position", "connections", "collapsed", "editorMeta", "editorColor", "note",
+    "breakpoints", "previewUrl", "previewToken",
 }
 
 VALID_SET_OPS = {"=", "+=", "-=", "*=", "/=", "toggle"}

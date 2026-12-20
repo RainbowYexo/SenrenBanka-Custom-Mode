@@ -2,6 +2,27 @@
 
 本项目遵循基于阶段迭代的变更记录规范。所有条目均以实际源码、配置与测试日志为依据。
 
+## [0.5.4] - 2026-12-20（阶段 5-4：实时剧情预览、模拟运行与调试器）
+### Added
+- 新增 `docs/PREVIEW_DEBUGGER_ARCHITECTURE.md` 与 `docs/STAGE5_STEP4_REPORT.md`。
+- 新增 Web 模拟预览与调试器模块 `editor/frontend/js/preview/{preview_state,preview_engine,preview_bridge,preview_renderer,preview_controls}.js`：直接读取未保存内存剧本、1:1 对齐 `StoryEngine.tjs`/`VariableManager.tjs` 语义、支持 16 指令/单步/继续/暂停/回退一步/断点/任意节点启动/循环防护/错误字段定位/16:9 舞台与 PNG 截图导出。
+- 新增受控 Steam 实机测试运行器 `editor/server/steam_test_runner.py` 与端点 `POST /api/preview/steam/run`、`GET /api/preview/steam/last-report`（独立 `_steam_preview_*` 副本、官方 `steam://rungameid/1144400` 启动、强制清理并恢复 `senrenbanka.cfu`）。
+- 新增 `editor/tests/{test_preview_engine.mjs,test_stage5_step4.py,stage5_step4_test.log}`、`SenrenBankaCustomMod/diagnostics/stage5_step4_steam_runner.log` 与浏览器截图 `editor/tests/shots_step4/`。
+### Changed
+- 升级 `editor/server/__init__.py`、`story_editor.schema.json`、`story_api.py` 与 `validator.py` 至 `0.5.4`：断点仅保存于 `story.editor.json`，`story.json` 严格拦截 `breakpoints`/`previewUrl`/`previewToken`（HTTP `400`）。
+- 升级 `node_workspace.js`、`property_panel.js`、`toolbar.js`、`store.js`、`api.js`、`app.js`、`index.html` 与 `editor.css`：启用「运行预览」与「从此预览」，新增节点断点红点、执行节点绿框与错误参数高亮。
+- 更新 `editor/tests/test_stage5_step3.py` 将硬编码 `0.5.3` 断言改为与 `EDITOR_VERSION` 比较。
+### Fixed
+- 修复 `preview_engine.js` `stepBack()` 回退至 `"running"` 快照时未收敛为 `"waiting"`/`"paused"` 的问题。
+- 修复 `steam_test_runner.py` 直启 `SenrenBanka.exe` 触发 `SteamAPI` 退出码 `53` 的问题（改为 `os.startfile("steam://rungameid/1144400")` 并轮询进程与日志）。
+- 优化预览选项浮层避让对话框姓名栏、结局遮罩不透明背景及调试器标签不换行。
+### Tested
+- `editor/tests/stage5_step4_test.log`: JS **23/23 PASS**（6+4+13）+ Python **26/26 OK**（4+8+4+10）= **49/49 PASS**
+- 真实浏览器 16 步实测（未保存内存编辑/断点/单步/回退/双角色/锁定选项/变量/轨迹/结局）：**16/16 PASS**，**0 控制台错误**
+- `stage5_step4_steam_runner.log`（双路线 Steam 实机副本测试）：**2/2 `EXITED_CLEANLY`**，全自动清理通过
+- `engine_regression_test.log`: **PASS=24 FAIL=0**
+- `stage4_step4_integration.log`: **PASS=19 FAIL=0**
+
 ## [0.5.3] - 2026-12-20（阶段 5-3：原版素材浏览器与节点绑定系统）
 ### Added
 - 新增 `docs/ASSET_BROWSER_ARCHITECTURE.md` 与 `docs/STAGE5_STEP3_REPORT.md`。

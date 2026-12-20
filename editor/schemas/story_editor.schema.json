@@ -46,6 +46,10 @@
           "color": { "type": "string" }
         }
       }
+    },
+    "breakpoints": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
     }
   }
 }

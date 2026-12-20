@@ -162,6 +162,7 @@ export function mountNodeWorkspace(toolbarEl, viewportEl, worldEl, store, action
       <button id="btn-move-up" class="btn btn-sm" ${selCount !== 1 || primaryIdx <= 0 ? "disabled" : ""} title="在 script[] 中上移">上移</button>
       <button id="btn-move-down" class="btn btn-sm" ${selCount !== 1 || primaryIdx >= count - 1 ? "disabled" : ""} title="在 script[] 中下移">下移</button>
       <button id="btn-disconnect-edge" class="btn btn-sm" ${!hasBranchEdge ? "disabled" : ""} title="断开选中的分支连线">断开连线</button>
+      <button id="btn-preview-from" class="btn btn-sm" ${selCount !== 1 ? "disabled" : ""} title="从当前选中节点开始 Web 模拟预览">从此预览</button>
       <span class="tb-sep"></span>
       <button id="btn-box-mode" class="btn btn-sm ${st.interactionMode === "box" ? "btn-active" : ""}" title="切换鼠标左键拖动空白处为框选模式">框选</button>
       <button id="btn-arrange" class="btn btn-sm" ${!st.story ? "disabled" : ""}>自动排列</button>
@@ -217,6 +218,9 @@ export function mountNodeWorkspace(toolbarEl, viewportEl, worldEl, store, action
     toolbarEl.querySelector("#btn-disconnect-edge")?.addEventListener("click", () => {
       const res = store.disconnectSelectedEdge();
       actions.toast(res.message, res.ok ? "ok" : "warn");
+    });
+    toolbarEl.querySelector("#btn-preview-from")?.addEventListener("click", () => {
+      if (primaryIdx !== null) actions.openPreview?.(primaryIdx);
     });
     toolbarEl.querySelector("#btn-box-mode")?.addEventListener("click", () => {
       st.interactionMode = st.interactionMode === "box" ? "pan" : "box";
@@ -496,6 +500,8 @@ export function mountNodeWorkspace(toolbarEl, viewportEl, worldEl, store, action
       const meta = getNodeMeta(st.editor, idx);
       const tMeta = NODE_TYPE_META[node.type] || { label: node.type, color: "#7d7088", defaultWidth: 290 };
       const collapsed = Boolean(meta.collapsed);
+      const hasBp = store.hasBreakpoint(idx);
+      const isExec = st.activeDebugIndex === idx;
       const ports = getNodeOutputPorts(node);
       const summary = summarizeNode(node);
       const labelPill = node.label ? `<span class="badge badge-warn">label:${esc(node.label)}</span>` : "";
@@ -524,7 +530,7 @@ export function mountNodeWorkspace(toolbarEl, viewportEl, worldEl, store, action
         : "";
 
       return `
-        <div class="node-card node-type-${esc(node.type)} ${selSet.has(idx) ? "selected" : ""} ${hasQuery && !matchSet.has(idx) ? "dimmed" : ""} ${hasQuery && matchSet.has(idx) ? "search-hit" : ""} ${errSet.has(idx) ? "has-error" : ""} ${collapsed ? "collapsed" : ""}"
+        <div class="node-card node-type-${esc(node.type)} ${selSet.has(idx) ? "selected" : ""} ${hasQuery && !matchSet.has(idx) ? "dimmed" : ""} ${hasQuery && matchSet.has(idx) ? "search-hit" : ""} ${errSet.has(idx) ? "has-error" : ""} ${hasBp ? "has-breakpoint" : ""} ${isExec ? "node-executing" : ""} ${collapsed ? "collapsed" : ""}"
              data-idx="${idx}"
              data-uid="${esc(uid)}"
              style="left:${meta.x}px;top:${meta.y}px;width:${meta.width || tMeta.defaultWidth}px;">
@@ -532,6 +538,7 @@ export function mountNodeWorkspace(toolbarEl, viewportEl, worldEl, store, action
           ${collapsedOutPort}
           <div class="node-head">
             <span class="node-head-left">
+              <button class="node-bp-btn ${hasBp ? "active" : ""}" data-bp-idx="${idx}" title="${hasBp ? "移除断点" : "设置断点（仅存 story.editor.json）"}">●</button>
               <span class="node-type-pill" style="color:${tMeta.color};">${esc(node.type)}</span>
               <span class="node-type-cn">${esc(tMeta.label)}</span>
             </span>
@@ -574,6 +581,16 @@ export function mountNodeWorkspace(toolbarEl, viewportEl, worldEl, store, action
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         store.toggleNodeCollapsed(Number(btn.dataset.collapseIdx));
+      });
+    });
+
+    nodesLayerEl.querySelectorAll(".node-bp-btn").forEach((btn) => {
+      btn.addEventListener("pointerdown", (e) => e.stopPropagation());
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const bidx = Number(btn.dataset.bpIdx);
+        const on = store.toggleBreakpoint(bidx);
+        actions.toast(on ? `已在节点 #${bidx} 设置断点（仅存 story.editor.json）` : `已移除节点 #${bidx} 断点`, "info");
       });
     });
 
@@ -664,7 +681,7 @@ export function mountNodeWorkspace(toolbarEl, viewportEl, worldEl, store, action
       const idx = Number(card.dataset.idx);
       card.addEventListener("pointerdown", (e) => {
         if (e.button !== 0) return;
-        if (e.target.closest(".port-dot") || e.target.closest(".node-collapse-btn")) return;
+        if (e.target.closest(".port-dot") || e.target.closest(".node-collapse-btn") || e.target.closest(".node-bp-btn")) return;
         e.stopPropagation();
 
         const additive = e.ctrlKey || e.metaKey || e.shiftKey;
@@ -928,7 +945,8 @@ export function mountNodeWorkspace(toolbarEl, viewportEl, worldEl, store, action
       reason === "history" ||
       reason === "jsonApplied" ||
       reason === "assetApplied" ||
-      reason === "focusNode"
+      reason === "focusNode" ||
+      reason === "debugCursor"
     ) {
       renderToolbar();
       renderNodes();

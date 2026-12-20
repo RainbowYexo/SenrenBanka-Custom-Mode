@@ -855,8 +855,8 @@ export function sanitizeExportStory(story) {
       for (const bad of EDITOR_POLLUTION_KEYS) {
         delete node[bad];
       }
-      // Never leak transient editor preview URLs or tokens into runtime story.json
-      for (const transient of ["previewUrl", "previewToken", "isFavorite", "verificationStatus", "assetId"]) {
+      // Never leak transient editor preview URLs, tokens, or breakpoints into runtime story.json
+      for (const transient of ["previewUrl", "previewToken", "isFavorite", "verificationStatus", "assetId", "breakpoints"]) {
         delete node[transient];
       }
     }
