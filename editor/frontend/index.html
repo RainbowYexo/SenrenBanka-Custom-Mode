@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SenrenBanka Story Editor — 阶段 5-1</title>
+  <title>SenrenBanka Story Editor — Stage 5-2 (v0.5.2)</title>
   <link rel="stylesheet" href="css/editor.css" />
 </head>
 <body>
@@ -21,7 +21,15 @@
     <main id="node-workspace" class="workspace">
       <div id="canvas-toolbar" class="canvas-toolbar"></div>
       <div id="canvas-viewport" class="canvas-viewport">
-        <div id="canvas-stage" class="canvas-stage"></div>
+        <div id="canvas-stage" class="canvas-world">
+          <svg id="canvas-edges-svg" class="canvas-edges-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+          <div id="canvas-nodes-layer" class="canvas-nodes-layer"></div>
+        </div>
+        <div id="canvas-marquee" class="canvas-marquee hidden"></div>
+        <div id="canvas-minimap" class="canvas-minimap" title="点击或拖动以快速导航画布">
+          <svg id="minimap-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+        </div>
+        <div id="canvas-hint" class="canvas-hint">滚轮缩放 · 中键/空白拖动平移 · Shift+拖动框选 · 右侧圆点拖至左侧圆点连线</div>
       </div>
     </main>
 

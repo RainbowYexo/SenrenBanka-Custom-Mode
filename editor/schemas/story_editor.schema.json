@@ -6,6 +6,7 @@
   "required": ["editorSchemaVersion", "storyId", "nodes"],
   "properties": {
     "editorSchemaVersion": { "const": 1 },
+    "editorVersion": { "type": "string" },
     "storyId": { "type": "string", "minLength": 1 },
     "updatedAt": { "type": "string" },
     "viewport": {
@@ -16,6 +17,10 @@
         "zoom": { "type": "number", "minimum": 0.25, "maximum": 2.0 }
       }
     },
+    "nodeOrder": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
     "nodes": {
       "type": "object",
       "additionalProperties": {
@@ -23,9 +28,22 @@
         "properties": {
           "x": { "type": "number" },
           "y": { "type": "number" },
+          "width": { "type": "number", "minimum": 180 },
+          "height": { "type": "number", "minimum": 48 },
           "color": { "type": "string" },
           "collapsed": { "type": "boolean" },
-          "note": { "type": "string" }
+          "note": { "type": "string" },
+          "fingerprint": { "type": "string" }
+        }
+      }
+    },
+    "edges": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "curveOffset": { "type": "number" },
+          "color": { "type": "string" }
         }
       }
     }

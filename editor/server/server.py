@@ -35,6 +35,8 @@ from editor.server.config import (
 )
 from editor.server.story_api import (
     create_story,
+    delete_story,
+    duplicate_story,
     list_stories,
     load_story,
     save_editor_meta,
@@ -179,6 +181,20 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.CREATED, created)
                 return
 
+            if path.startswith("/api/stories/") and path.endswith("/duplicate"):
+                sid = path[len("/api/stories/"):-len("/duplicate")]
+                if ".." in sid or "/" in sid or not sid:
+                    raise SecurityError("Invalid storyId")
+                if not isinstance(body, dict):
+                    raise ValueError("JSON body must be an object")
+                created = duplicate_story(
+                    source_id=sid,
+                    new_id=body.get("newId", ""),
+                    new_title=body.get("title", ""),
+                )
+                self._send_json(HTTPStatus.CREATED, created)
+                return
+
             if path.startswith("/api/stories/") and path.endswith("/validate"):
                 sid = path[len("/api/stories/"):-len("/validate")]
                 if "/" in sid or not sid:
@@ -242,6 +258,28 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.NOT_FOUND, {"error": str(exc)})
         except (ValueError, json.JSONDecodeError) as exc:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+        except Exception as exc:
+            self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
+
+    def do_DELETE(self) -> None:
+        parsed = urlparse(self.path)
+        path = unquote(parsed.path)
+
+        try:
+            if path.startswith("/api/stories/"):
+                sid = path[len("/api/stories/"):]
+                if ".." in sid or "/" in sid or not sid:
+                    raise SecurityError("Invalid storyId")
+                res = delete_story(sid)
+                self._send_json(HTTPStatus.OK, res)
+                return
+
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown DELETE endpoint: {path}"})
+
+        except SecurityError as exc:
+            self._send_json(HTTPStatus.FORBIDDEN, {"error": str(exc)})
+        except FileNotFoundError as exc:
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": str(exc)})
         except Exception as exc:
             self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
 

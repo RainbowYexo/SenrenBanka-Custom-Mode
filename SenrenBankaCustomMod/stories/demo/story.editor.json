@@ -1,352 +1,628 @@
 ﻿{
   "editorSchemaVersion": 1,
+  "editorVersion": "0.5.2",
   "storyId": "demo",
-  "updatedAt": "2026-12-20 15:18:22",
+  "updatedAt": "2026-12-20 15:47:07",
   "viewport": {
-    "x": 0,
-    "y": 0,
-    "zoom": 1
+    "x": 0.0,
+    "y": 0.0,
+    "zoom": 1.0
   },
   "nodes": {
     "idx_0": {
       "x": 80,
       "y": 60,
-      "collapsed": false
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "label|name=start"
     },
     "idx_1": {
       "x": 80,
-      "y": 172,
-      "collapsed": false
+      "y": 188,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "set|var=chapter"
     },
     "idx_2": {
       "x": 80,
-      "y": 284,
-      "collapsed": false
+      "y": 316,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "background|src=神社_境内B.png"
     },
     "idx_3": {
       "x": 80,
-      "y": 396,
-      "collapsed": false
+      "y": 444,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "audio|action=play|src=BGM01.opus"
     },
     "idx_4": {
       "x": 80,
-      "y": 508,
-      "collapsed": false
+      "y": 572,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "transition|effect=fade_in"
     },
     "idx_5": {
       "x": 80,
-      "y": 620,
-      "collapsed": false
+      "y": 700,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "narrate|t=夕阳把山道尽头的石阶染成了温暖的琥珀色。傍晚的风吹过朱红鸟居，铃"
     },
     "idx_6": {
       "x": 80,
-      "y": 732,
-      "collapsed": false
+      "y": 828,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "character|charId=yoshino|action=show"
     },
     "idx_7": {
       "x": 80,
-      "y": 844,
-      "collapsed": false
+      "y": 956,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "say|charId=yoshino|speaker=朝武芳乃|t=你来得正好。今天神社里正好有几件祭具需要整理，本来还想着一个人或"
     },
     "idx_8": {
       "x": 80,
-      "y": 956,
-      "collapsed": false
+      "y": 1084,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "expression|charId=yoshino"
     },
     "idx_9": {
       "x": 80,
-      "y": 1068,
-      "collapsed": false
+      "y": 1212,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "say|charId=yoshino|speaker=朝武芳乃|t=要是你等下没有急事，能稍微搭把手吗？当然，作为谢礼，结束后我会泡"
     },
     "idx_10": {
       "x": 80,
-      "y": 1180,
-      "collapsed": false
+      "y": 1340,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "set|var=chapter"
     },
     "idx_11": {
       "x": 80,
-      "y": 1292,
-      "collapsed": false
+      "y": 1468,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "sound|src=sound/▽ドア開ける／玄関（引き戸）.ogg"
     },
     "idx_12": {
       "x": 80,
-      "y": 1404,
-      "collapsed": false
+      "y": 1596,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "character|charId=yoshino|action=show"
     },
     "idx_13": {
       "x": 80,
-      "y": 1516,
-      "collapsed": false
+      "y": 1724,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "character|charId=murasame|action=show"
     },
     "idx_14": {
       "x": 80,
-      "y": 1628,
-      "collapsed": false
+      "y": 1852,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "say|charId=murasame|speaker=丛雨|t=且慢！主人难得空闲一个傍晚，怎么能只顾着干活呢？街角甘味处的新品"
     },
     "idx_15": {
       "x": 80,
-      "y": 1740,
-      "collapsed": false
+      "y": 1980,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "expression|charId=yoshino"
     },
     "idx_16": {
       "x": 80,
-      "y": 1852,
-      "collapsed": false
+      "y": 2108,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "say|charId=yoshino|speaker=朝武芳乃|t=丛雨酱，你每次总是闻着点心的香味就突然冒出来……"
     },
     "idx_17": {
       "x": 80,
-      "y": 1964,
-      "collapsed": false
+      "y": 2236,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "expression|charId=murasame"
     },
     "idx_18": {
       "x": 80,
-      "y": 2076,
-      "collapsed": false
+      "y": 2364,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "say|charId=murasame|speaker=丛雨|t=嘿嘿，这叫直觉！好啦主人，今晚要陪谁一起走，快做出决定吧！"
     },
     "idx_19": {
       "x": 80,
-      "y": 2188,
-      "collapsed": false
+      "y": 2492,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "set|var=chapter"
     },
     "idx_20": {
-      "x": 420,
+      "x": 450,
       "y": 60,
-      "collapsed": false
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "label|name=main_choice"
     },
     "idx_21": {
-      "x": 420,
-      "y": 172,
-      "collapsed": false
+      "x": 450,
+      "y": 188,
+      "width": 290,
+      "height": 136,
+      "collapsed": false,
+      "fingerprint": "choice|prompt=傍晚的时光，你想和谁一起度过？"
     },
     "idx_22": {
-      "x": 420,
-      "y": 284,
-      "collapsed": false
+      "x": 450,
+      "y": 350,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "label|name=route_yoshino"
     },
     "idx_23": {
-      "x": 420,
-      "y": 396,
-      "collapsed": false
+      "x": 450,
+      "y": 478,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "set|var=chapter"
     },
     "idx_24": {
-      "x": 420,
-      "y": 508,
-      "collapsed": false
+      "x": 450,
+      "y": 606,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "character|charId=murasame|action=hide"
     },
     "idx_25": {
-      "x": 420,
-      "y": 620,
-      "collapsed": false
+      "x": 450,
+      "y": 734,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "transition|effect=crossfade|src=神社_神社内A.png"
     },
     "idx_26": {
-      "x": 420,
-      "y": 732,
-      "collapsed": false
+      "x": 450,
+      "y": 862,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "character|charId=yoshino|action=show"
     },
     "idx_27": {
-      "x": 420,
-      "y": 844,
-      "collapsed": false
+      "x": 450,
+      "y": 990,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "say|charId=yoshino|speaker=朝武芳乃|t=谢谢你留下来陪我。社殿里安静下来之后，连风吹过木廊的声音都听得格"
     },
     "idx_28": {
-      "x": 420,
-      "y": 956,
-      "collapsed": false
+      "x": 450,
+      "y": 1118,
+      "width": 290,
+      "height": 162,
+      "collapsed": false,
+      "fingerprint": "choice|prompt=整理完祭具后，你要对芳乃说什么？"
     },
     "idx_29": {
-      "x": 760,
+      "x": 820,
       "y": 60,
-      "collapsed": false
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "label|name=check_yoshino_special"
     },
     "idx_30": {
-      "x": 760,
-      "y": 172,
-      "collapsed": false
+      "x": 820,
+      "y": 188,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "set|var=chapter"
     },
     "idx_31": {
-      "x": 760,
-      "y": 284,
-      "collapsed": false
+      "x": 820,
+      "y": 316,
+      "width": 290,
+      "height": 136,
+      "collapsed": false,
+      "fingerprint": "if"
     },
     "idx_32": {
-      "x": 760,
-      "y": 396,
-      "collapsed": false
+      "x": 820,
+      "y": 478,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "label|name=yoshino_special"
     },
     "idx_33": {
-      "x": 760,
-      "y": 508,
-      "collapsed": false
+      "x": 820,
+      "y": 606,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "character|action=clearAll"
     },
     "idx_34": {
-      "x": 760,
-      "y": 620,
-      "collapsed": false
+      "x": 820,
+      "y": 734,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "transition|effect=crossfade|src=ev101a.pimg"
     },
     "idx_35": {
-      "x": 760,
-      "y": 732,
-      "collapsed": false
+      "x": 820,
+      "y": 862,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "say|charId=yoshino|speaker=朝武芳乃|t=……你总是这么让人安心。既然你这么说，那下次的茶点，可就由我亲自"
     },
     "idx_36": {
-      "x": 760,
-      "y": 844,
-      "collapsed": false
+      "x": 820,
+      "y": 990,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "jump|target=yoshino_ending"
     },
     "idx_37": {
-      "x": 1100,
+      "x": 1190,
       "y": 60,
-      "collapsed": false
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "label|name=yoshino_ending"
     },
     "idx_38": {
-      "x": 1100,
-      "y": 172,
-      "collapsed": false
+      "x": 1190,
+      "y": 188,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "set|var=chapter"
     },
     "idx_39": {
-      "x": 1100,
-      "y": 284,
-      "collapsed": false
+      "x": 1190,
+      "y": 316,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "set|var=ending"
     },
     "idx_40": {
-      "x": 1100,
-      "y": 396,
-      "collapsed": false
+      "x": 1190,
+      "y": 444,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "narrate|t=【结局 1 · 暮色神社之约】灯影缓缓亮起，你与朝武芳乃并肩望向"
     },
     "idx_41": {
-      "x": 1100,
-      "y": 508,
-      "collapsed": false
+      "x": 1190,
+      "y": 572,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "audio|action=stop"
     },
     "idx_42": {
-      "x": 1100,
-      "y": 620,
-      "collapsed": false
+      "x": 1190,
+      "y": 700,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "transition|effect=fade_out"
     },
     "idx_43": {
-      "x": 1100,
-      "y": 732,
-      "collapsed": false
+      "x": 1190,
+      "y": 828,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "end|endingId=ending_yoshino_shrine"
     },
     "idx_44": {
-      "x": 1440,
+      "x": 1560,
       "y": 60,
-      "collapsed": false
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "label|name=route_murasame"
     },
     "idx_45": {
-      "x": 1440,
-      "y": 172,
-      "collapsed": false
+      "x": 1560,
+      "y": 188,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "set|var=chapter"
     },
     "idx_46": {
-      "x": 1440,
-      "y": 284,
-      "collapsed": false
+      "x": 1560,
+      "y": 316,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "character|charId=yoshino|action=hide"
     },
     "idx_47": {
-      "x": 1440,
-      "y": 396,
-      "collapsed": false
+      "x": 1560,
+      "y": 444,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "audio|action=play|src=BGM04.opus"
     },
     "idx_48": {
-      "x": 1440,
-      "y": 508,
-      "collapsed": false
+      "x": 1560,
+      "y": 572,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "transition|effect=crossfade|src=街_甘味処A.png"
     },
     "idx_49": {
-      "x": 1440,
-      "y": 620,
-      "collapsed": false
+      "x": 1560,
+      "y": 700,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "character|charId=murasame|action=show"
     },
     "idx_50": {
-      "x": 1440,
-      "y": 732,
-      "collapsed": false
+      "x": 1560,
+      "y": 828,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "sound|src=sound/≪エフェクト10.ogg"
     },
     "idx_51": {
-      "x": 1440,
-      "y": 844,
-      "collapsed": false
+      "x": 1560,
+      "y": 956,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "say|charId=murasame|speaker=丛雨|t=好耶！主人果然最懂吾辈！快看，抹茶白玉配红豆，光是闻着香气就觉得"
     },
     "idx_52": {
-      "x": 1440,
-      "y": 956,
-      "collapsed": false
+      "x": 1560,
+      "y": 1084,
+      "width": 290,
+      "height": 136,
+      "collapsed": false,
+      "fingerprint": "choice|prompt=点心端上桌后，你想怎么回应丛雨？"
     },
     "idx_53": {
-      "x": 1780,
+      "x": 1930,
       "y": 60,
-      "collapsed": false
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "label|name=check_murasame_special"
     },
     "idx_54": {
-      "x": 1780,
-      "y": 172,
-      "collapsed": false
+      "x": 1930,
+      "y": 188,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "set|var=chapter"
     },
     "idx_55": {
-      "x": 1780,
-      "y": 284,
-      "collapsed": false
+      "x": 1930,
+      "y": 316,
+      "width": 290,
+      "height": 136,
+      "collapsed": false,
+      "fingerprint": "if"
     },
     "idx_56": {
-      "x": 1780,
-      "y": 396,
-      "collapsed": false
+      "x": 1930,
+      "y": 478,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "label|name=murasame_special"
     },
     "idx_57": {
-      "x": 1780,
-      "y": 508,
-      "collapsed": false
+      "x": 1930,
+      "y": 606,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "transition|effect=crossfade|src=朝武_リビングA.png"
     },
     "idx_58": {
-      "x": 1780,
-      "y": 620,
-      "collapsed": false
+      "x": 1930,
+      "y": 734,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "expression|charId=murasame"
     },
     "idx_59": {
-      "x": 1780,
-      "y": 732,
-      "collapsed": false
+      "x": 1930,
+      "y": 862,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "say|charId=murasame|speaker=丛雨|t=唔……主人突然这么大方，吾辈都有点不好意思了。那、那作为回报，下"
     },
     "idx_60": {
-      "x": 1780,
-      "y": 844,
-      "collapsed": false
+      "x": 1930,
+      "y": 990,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "jump|target=murasame_ending"
     },
     "idx_61": {
-      "x": 2120,
+      "x": 2300,
       "y": 60,
-      "collapsed": false
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "label|name=murasame_ending"
     },
     "idx_62": {
-      "x": 2120,
-      "y": 172,
-      "collapsed": false
+      "x": 2300,
+      "y": 188,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "set|var=chapter"
     },
     "idx_63": {
-      "x": 2120,
-      "y": 284,
-      "collapsed": false
+      "x": 2300,
+      "y": 316,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "set|var=ending"
     },
     "idx_64": {
-      "x": 2120,
-      "y": 396,
-      "collapsed": false
+      "x": 2300,
+      "y": 444,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "narrate|t=【结局 2 · 甘味处的微笑】茶杯中升起淡淡热气，你与丛雨伴着笑"
     },
     "idx_65": {
-      "x": 2120,
-      "y": 508,
-      "collapsed": false
+      "x": 2300,
+      "y": 572,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "audio|action=stop"
     },
     "idx_66": {
-      "x": 2120,
-      "y": 620,
-      "collapsed": false
+      "x": 2300,
+      "y": 700,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "transition|effect=fade_out"
     },
     "idx_67": {
-      "x": 2120,
-      "y": 732,
-      "collapsed": false
+      "x": 2300,
+      "y": 828,
+      "width": 290,
+      "height": 96,
+      "collapsed": false,
+      "fingerprint": "end|endingId=ending_murasame_sweets"
     }
-  }
+  },
+  "edges": {},
+  "nodeOrder": [
+    "idx_0",
+    "idx_1",
+    "idx_2",
+    "idx_3",
+    "idx_4",
+    "idx_5",
+    "idx_6",
+    "idx_7",
+    "idx_8",
+    "idx_9",
+    "idx_10",
+    "idx_11",
+    "idx_12",
+    "idx_13",
+    "idx_14",
+    "idx_15",
+    "idx_16",
+    "idx_17",
+    "idx_18",
+    "idx_19",
+    "idx_20",
+    "idx_21",
+    "idx_22",
+    "idx_23",
+    "idx_24",
+    "idx_25",
+    "idx_26",
+    "idx_27",
+    "idx_28",
+    "idx_29",
+    "idx_30",
+    "idx_31",
+    "idx_32",
+    "idx_33",
+    "idx_34",
+    "idx_35",
+    "idx_36",
+    "idx_37",
+    "idx_38",
+    "idx_39",
+    "idx_40",
+    "idx_41",
+    "idx_42",
+    "idx_43",
+    "idx_44",
+    "idx_45",
+    "idx_46",
+    "idx_47",
+    "idx_48",
+    "idx_49",
+    "idx_50",
+    "idx_51",
+    "idx_52",
+    "idx_53",
+    "idx_54",
+    "idx_55",
+    "idx_56",
+    "idx_57",
+    "idx_58",
+    "idx_59",
+    "idx_60",
+    "idx_61",
+    "idx_62",
+    "idx_63",
+    "idx_64",
+    "idx_65",
+    "idx_66",
+    "idx_67"
+  ]
 }

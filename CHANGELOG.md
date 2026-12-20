@@ -2,6 +2,28 @@
 
 本项目遵循基于阶段迭代的变更记录规范。所有条目均以实际源码、配置与测试日志为依据。
 
+## [0.5.2] - 2026-12-20（阶段 5-2：Web 可视化剧情节点编辑器）
+### Added
+- 新增 `docs/NODE_EDITOR_ARCHITECTURE.md` 与 `docs/STAGE5_STEP2_REPORT.md`，更新 `editor/schemas/story_editor.schema.json`（新增 `editorVersion`、`nodeOrder`、`nodes[*].{width,height,fingerprint}`、`edges`）。
+- 新增无 DOM 纯 JS 核心模块 `editor/frontend/js/graph_model.js`（16 类指令工厂、4 级 Runtime↔Editor 对账抗重排、端口/边计算、连线语义校验、引用影响分析、复制/删除/重排、自动分支列排列、UTF-8 BOM 纯净导出）与 `editor/frontend/js/history.js`（深度 100 撤销/重做栈、拖动事务与输入防抖合并、双文件独立脏状态追踪）。
+- 后端 `editor/server/story_api.py` 与 `server.py` 新增 `POST /api/stories/<id>/duplicate`（安全副本克隆）与 `DELETE /api/stories/<id>`（硬拦截保护 `demo` 返回 `403`），升级 `EDITOR_VERSION = "0.5.2"`。
+- 新增 `editor/tests/test_node_editor_model.mjs`、`editor/tests/test_stage5_step2.py`、`editor/tests/stage5_step2_test.log`、`SenrenBankaCustomMod/diagnostics/stage5_step2_copy_smoke.log` 与浏览器截图 `editor/tests/shots_step2/`。
+### Changed
+- 升级 `editor/frontend/components/node_workspace.js` 与 `css/editor.css`：16 类节点卡片样式、SVG 贝塞尔曲线层与宽透明命中路径、端口吸附与非法连线拦截、折叠/展开、框选/多选批量拖动、光标滚轮缩放与平移、适应全部、可交互小地图（Minimap）。
+- 升级 `editor/frontend/components/property_panel.js`：全结构化 `choice` 编辑器（选项排序、目标下拉、`condition`、`set[]` 变量修改）、全结构化 `if` 多/单分支编辑器（`ALL`/`ANY`/`NOT`）、多选批量操作。
+- 升级 `editor/frontend/components/diagnostics_panel.js`：支持直接编辑当前节点与 `story.json` 并一键应用同步画布（拦截污染字段；`story.editor.json` 只读）。
+- 升级 `editor/frontend/components/toolbar.js` 与 `js/app.js`：接入 `撤销`/`重做`/`复制副本` 按钮、快捷键（`Ctrl+S`/`Ctrl+Z`/`Ctrl+Y`/`Ctrl+D`/`Delete`）、副本弹窗与删除引用影响确认弹窗。
+- 将 `SenrenBankaCustomMod/stories/demo/story.editor.json` 升级为 `0.5.2` 格式（`demo/story.json` 字节级零修改）。
+### Fixed
+- 封装 `safeCapture` 防护 `setPointerCapture` 在合成事件下的 `InvalidStateError`。
+- 优化 `.toolbar` 与 `.canvas-toolbar` 自适应换行及 `.canvas-hint` 避让 `.canvas-minimap`，并将 `.toast-container` 移至右上角防止遮挡小地图。
+### Tested
+- `editor/tests/stage5_step2_test.log`: Node.js 模型测试 **13/13 PASS**、Stage 5-2 后端测试 **4/4 OK**、Stage 5-1 回归 **10/10 OK**
+- 真实浏览器 20 步 Demo 副本全流程实测：**20/20 PASS**，修复后 **0 控制台错误**
+- `engine_regression_test.log`: **PASS=24 FAIL=0**
+- `stage4_step4_integration.log`: **PASS=19 FAIL=0**
+- `stage5_step2_copy_smoke.log`（编辑器改动副本 Steam 实机双路线测试）: **PASS=4 FAIL=0**
+
 ## [0.5.1] - 2026-12-20（阶段 5-1：Web 编辑器基础框架）
 ### Added
 - 新增 `docs/EDITOR_ARCHITECTURE.md`、`editor/README.md` 与 `editor/schemas/{story,story_editor}.schema.json`。

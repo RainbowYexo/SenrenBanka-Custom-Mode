@@ -1,4 +1,4 @@
-// Top toolbar component
+// Top toolbar component (Stage 5-2)
 
 function esc(s) {
   return String(s ?? "")
@@ -15,27 +15,40 @@ export function mountToolbar(el, store, actions) {
       .map((s) => `<option value="${esc(s.id)}" ${s.id === st.storyId ? "selected" : ""}>${esc(s.id)} — ${esc(s.title)}</option>`)
       .join("");
     const dirty = st.dirtyStory || st.dirtyEditor;
+    const dirtyLabel = st.dirtyStory && st.dirtyEditor
+      ? "剧情+布局未保存"
+      : st.dirtyStory
+        ? "剧情未保存"
+        : st.dirtyEditor
+          ? "仅布局未保存"
+          : "已同步";
     const bomBadge = st.story
       ? `<span class="badge ${st.hasBom ? "badge-ok" : "badge-warn"}" title="story.json 编码状态">${st.hasBom ? "UTF-8 BOM" : "无 BOM"}</span>`
       : "";
     const dirtyBadge = dirty
-      ? `<span id="dirty-badge" class="badge badge-dirty">未保存</span>`
+      ? `<span id="dirty-badge" class="badge badge-dirty">${dirtyLabel}</span>`
       : `<span id="dirty-badge" class="badge badge-ok">已同步</span>`;
+
+    const canUndo = store.history.canUndo();
+    const canRedo = store.history.canRedo();
+    const undoTip = canUndo ? `撤销：${store.history.getUndoLabel()} (Ctrl+Z)` : "无可撤销操作";
+    const redoTip = canRedo ? `重做：${store.history.getRedoLabel()} (Ctrl+Y)` : "无可重做操作";
 
     el.innerHTML = `
       <div class="brand">
         <span>SenrenBanka Story Editor</span>
-        <span class="brand-sub">Stage 5-1</span>
+        <span class="brand-sub">v0.5.2</span>
       </div>
       <div class="toolbar-group">
         <select id="story-select" title="选择剧情项目">${opts || '<option value="">无可用剧情</option>'}</select>
         <button id="btn-new" class="btn">新建项目</button>
+        <button id="btn-dup-story" class="btn" ${!st.story ? "disabled" : ""} title="克隆当前剧情为独立副本">复制副本</button>
         <button id="btn-reload" class="btn">打开/刷新</button>
         <button id="btn-save" class="btn btn-primary" ${!st.story ? "disabled" : ""}>保存 (Ctrl+S)</button>
       </div>
       <div class="toolbar-group">
-        <button class="btn" disabled title="阶段 5-2 接入">撤销</button>
-        <button class="btn" disabled title="阶段 5-2 接入">重做</button>
+        <button id="btn-undo" class="btn" ${canUndo ? "" : "disabled"} title="${esc(undoTip)}">撤销</button>
+        <button id="btn-redo" class="btn" ${canRedo ? "" : "disabled"} title="${esc(redoTip)}">重做</button>
       </div>
       <div class="toolbar-group">
         <button id="btn-import" class="btn">导入 JSON</button>
@@ -54,8 +67,11 @@ export function mountToolbar(el, store, actions) {
       if (e.target.value) actions.openStory(e.target.value);
     });
     el.querySelector("#btn-new")?.addEventListener("click", () => actions.showNewStoryModal());
+    el.querySelector("#btn-dup-story")?.addEventListener("click", () => actions.showDuplicateStoryModal());
     el.querySelector("#btn-reload")?.addEventListener("click", () => actions.reloadCurrent());
     el.querySelector("#btn-save")?.addEventListener("click", () => actions.saveCurrent());
+    el.querySelector("#btn-undo")?.addEventListener("click", () => actions.undo());
+    el.querySelector("#btn-redo")?.addEventListener("click", () => actions.redo());
     el.querySelector("#btn-import")?.addEventListener("click", () => actions.triggerImport());
     el.querySelector("#btn-export")?.addEventListener("click", () => actions.exportStoryJson());
     el.querySelector("#btn-validate")?.addEventListener("click", () => actions.runValidate());
@@ -63,7 +79,7 @@ export function mountToolbar(el, store, actions) {
   }
 
   store.subscribe((_s, reason) => {
-    if (reason === "layoutDrag") return;
+    if (reason === "layoutDrag" || reason === "viewportPan") return;
     render();
   });
   render();

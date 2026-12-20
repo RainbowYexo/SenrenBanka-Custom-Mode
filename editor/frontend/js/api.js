@@ -25,6 +25,13 @@ export const api = {
   listStories: () => requestJson("/api/stories"),
   createStory: (payload) =>
     requestJson("/api/stories", { method: "POST", body: JSON.stringify(payload) }),
+  duplicateStory: (storyId, newId, title = "") =>
+    requestJson(`/api/stories/${encodeURIComponent(storyId)}/duplicate`, {
+      method: "POST",
+      body: JSON.stringify({ newId, title }),
+    }),
+  deleteStory: (storyId) =>
+    requestJson(`/api/stories/${encodeURIComponent(storyId)}`, { method: "DELETE" }),
   loadStory: (storyId) => requestJson(`/api/stories/${encodeURIComponent(storyId)}`),
   saveStory: (storyId, story, editor) =>
     requestJson(`/api/stories/${encodeURIComponent(storyId)}`, {

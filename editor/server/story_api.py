@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from . import EDITOR_VERSION
 from .asset_api import get_catalog_path_index
 from .config import (
     MANIFEST_PATH,
@@ -90,37 +91,97 @@ def node_layout_key(node: dict[str, Any], idx: int) -> str:
     return f"idx_{idx}"
 
 
+def _node_fingerprint(node: dict[str, Any]) -> str:
+    """Compact deterministic signature for reorder-resilient layout reconciliation."""
+    ntype = str(node.get("type") or "")
+    parts = [ntype]
+    for key in ("name", "label", "charId", "speaker", "action", "effect", "var", "target", "endingId", "prompt", "src"):
+        val = node.get(key)
+        if val is not None and str(val) != "":
+            parts.append(f"{key}={str(val)[:28]}")
+    txt = node.get("text")
+    if isinstance(txt, str) and txt:
+        parts.append(f"t={txt[:32]}")
+    return "|".join(parts)
+
+
+def _normalize_viewport(vp: Any) -> dict[str, Any]:
+    if not isinstance(vp, dict):
+        return {"x": 0, "y": 0, "zoom": 1.0}
+    try:
+        x = float(vp.get("x", 0))
+    except (TypeError, ValueError):
+        x = 0.0
+    try:
+        y = float(vp.get("y", 0))
+    except (TypeError, ValueError):
+        y = 0.0
+    try:
+        zoom = float(vp.get("zoom", 1.0))
+    except (TypeError, ValueError):
+        zoom = 1.0
+    zoom = max(0.25, min(2.0, round(zoom, 3)))
+    return {"x": round(x, 1), "y": round(y, 1), "zoom": zoom}
+
+
+def _normalize_editor_meta(story_id: str, editor_data: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "editorSchemaVersion": 1,
+        "editorVersion": EDITOR_VERSION,
+        "storyId": story_id,
+        "updatedAt": _now_iso(),
+        "viewport": _normalize_viewport(editor_data.get("viewport")),
+        "nodes": editor_data.get("nodes") if isinstance(editor_data.get("nodes"), dict) else {},
+        "edges": editor_data.get("edges") if isinstance(editor_data.get("edges"), dict) else {},
+    }
+    if isinstance(editor_data.get("nodeOrder"), list):
+        out["nodeOrder"] = [str(k) for k in editor_data["nodeOrder"] if isinstance(k, str) and k.strip()]
+    return out
+
+
 def generate_default_editor_meta(story_data: dict[str, Any]) -> dict[str, Any]:
-    """Generate clean vertical-column layout metadata without polluting story.json."""
+    """Generate clean route-column layout metadata without polluting story.json."""
     script = story_data.get("script") if isinstance(story_data.get("script"), list) else []
     nodes_meta: dict[str, dict[str, Any]] = {}
+    node_order: list[str] = []
     col_x = 80
     cur_y = 60
-    col_w = 340
-    row_h = 112
+    col_w = 370
+    row_h = 128
 
     for idx, node in enumerate(script):
         if not isinstance(node, dict):
             continue
         ntype = node.get("type", "")
-        if ntype == "label" and idx > 0:
-            col_x += col_w if cur_y > 680 else 0
-            if cur_y > 680:
-                cur_y = 60
+        if ntype == "label" and idx > 0 and cur_y > 680:
+            col_x += col_w
+            cur_y = 60
         key = node_layout_key(node, idx)
+        node_order.append(key)
+        est_h = 96
+        if ntype == "choice":
+            est_h = 84 + max(1, len(node.get("options") or [])) * 26
+        elif ntype == "if":
+            est_h = 84 + max(2, len(node.get("branches") or []) + 1) * 26
         nodes_meta[key] = {
             "x": col_x,
             "y": cur_y,
+            "width": 290,
+            "height": est_h,
             "collapsed": False,
+            "fingerprint": _node_fingerprint(node),
         }
-        cur_y += row_h
+        cur_y += max(row_h, est_h + 26)
 
     return {
         "editorSchemaVersion": 1,
+        "editorVersion": EDITOR_VERSION,
         "storyId": str(story_data.get("id") or "story"),
         "updatedAt": _now_iso(),
         "viewport": {"x": 0, "y": 0, "zoom": 1.0},
+        "nodeOrder": node_order,
         "nodes": nodes_meta,
+        "edges": {},
     }
 
 
@@ -228,13 +289,7 @@ def save_story(
     if editor_data is not None:
         if not isinstance(editor_data, dict):
             raise ValueError("editor payload must be a JSON object")
-        editor_out = {
-            "editorSchemaVersion": 1,
-            "storyId": story_id,
-            "updatedAt": _now_iso(),
-            "viewport": editor_data.get("viewport") if isinstance(editor_data.get("viewport"), dict) else {"x": 0, "y": 0, "zoom": 1.0},
-            "nodes": editor_data.get("nodes") if isinstance(editor_data.get("nodes"), dict) else {},
-        }
+        editor_out = _normalize_editor_meta(story_id, editor_data)
         _atomic_write_json_bom(editor_path, editor_out, backup_dir=None)
         editor_saved = True
 
@@ -253,13 +308,7 @@ def save_editor_meta(story_id: str, editor_data: Any) -> dict[str, Any]:
     _, editor_path, _ = _get_story_paths(story_id)
     if not isinstance(editor_data, dict):
         raise ValueError("editor payload must be a JSON object")
-    editor_out = {
-        "editorSchemaVersion": 1,
-        "storyId": story_id,
-        "updatedAt": _now_iso(),
-        "viewport": editor_data.get("viewport") if isinstance(editor_data.get("viewport"), dict) else {"x": 0, "y": 0, "zoom": 1.0},
-        "nodes": editor_data.get("nodes") if isinstance(editor_data.get("nodes"), dict) else {},
-    }
+    editor_out = _normalize_editor_meta(story_id, editor_data)
     _atomic_write_json_bom(editor_path, editor_out, backup_dir=None)
     return {"ok": True, "storyId": story_id, "updatedAt": editor_out["updatedAt"]}
 
@@ -317,3 +366,71 @@ def create_story(
     _atomic_write_json_bom(MANIFEST_PATH, manifest, backup_dir=STORIES_ROOT / ".backups")
 
     return load_story(sid)
+
+
+def duplicate_story(source_id: str, new_id: str, new_title: str = "") -> dict[str, Any]:
+    """Safely clone an existing story + its editor layout into a new storyId."""
+    src_sid = validate_story_id(source_id)
+    dst_sid = validate_story_id(new_id)
+    if src_sid == dst_sid:
+        raise ValueError("New story ID must be different from source story ID")
+
+    src_story_path, src_editor_path, _ = _get_story_paths(src_sid)
+    dst_story_path, dst_editor_path, _ = _get_story_paths(dst_sid)
+    if not src_story_path.exists():
+        raise FileNotFoundError(f"Source story not found: {src_sid}")
+    if dst_story_path.exists():
+        raise FileExistsError(f"Story '{dst_sid}' already exists")
+
+    story_data, _ = _read_json_with_bom_info(src_story_path)
+    story_data["id"] = dst_sid
+    clean_title = (new_title or "").strip() or f"{story_data.get('title', src_sid)}（副本）"
+    story_data["title"] = clean_title
+
+    if src_editor_path.exists():
+        raw_editor, _ = _read_json_with_bom_info(src_editor_path)
+        editor_data = _normalize_editor_meta(dst_sid, raw_editor)
+    else:
+        editor_data = generate_default_editor_meta(story_data)
+
+    _atomic_write_json_bom(dst_story_path, story_data, backup_dir=None)
+    _atomic_write_json_bom(dst_editor_path, editor_data, backup_dir=None)
+
+    manifest = _load_manifest()
+    stories = [s for s in manifest.get("stories", []) if s.get("id") != dst_sid]
+    stories.append({
+        "id": dst_sid,
+        "title": clean_title,
+        "author": str(story_data.get("author") or ""),
+        "version": str(story_data.get("version") or "1.0.0"),
+        "format": "json",
+        "entry": f"{dst_sid}/story.json",
+        "baseDir": f"{dst_sid}/",
+        "cover": "",
+        "description": f"Cloned from {src_sid}",
+        "enabled": True,
+    })
+    manifest["stories"] = stories
+    _atomic_write_json_bom(MANIFEST_PATH, manifest, backup_dir=STORIES_ROOT / ".backups")
+
+    return load_story(dst_sid)
+
+
+def delete_story(story_id: str) -> dict[str, Any]:
+    """Delete a non-demo custom story inside STORIES_ROOT and unregister it from manifest.json."""
+    sid = validate_story_id(story_id)
+    if sid == "demo":
+        raise SecurityError("Refusing to delete protected formal story 'demo'")
+    story_dir = resolve_story_dir(sid)
+    if not story_dir.exists():
+        raise FileNotFoundError(f"Story not found: {sid}")
+
+    shutil.rmtree(story_dir)
+
+    manifest = _load_manifest()
+    before_len = len(manifest.get("stories", []))
+    manifest["stories"] = [s for s in manifest.get("stories", []) if s.get("id") != sid]
+    if len(manifest["stories"]) != before_len:
+        _atomic_write_json_bom(MANIFEST_PATH, manifest, backup_dir=STORIES_ROOT / ".backups")
+
+    return {"ok": True, "deletedStoryId": sid}

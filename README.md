@@ -30,13 +30,13 @@
 - `H`：隐藏 / 显示对话框 UI
 - `ESC` / `右键`：关闭当前面板或退出自定义模式并返回原版标题界面
 
-## Web 可视化剧情编辑器（阶段 5-1）
+## Web 可视化剧情编辑器（阶段 5-2，v0.5.2）
 
 ```powershell
 python editor/server/server.py --port 18450
 ```
 
-在浏览器打开 `http://127.0.0.1:18450/`。编辑器仅监听本机并严格采用双文件分离：`story.json`（纯运行时 UTF-8 BOM）与 `story.editor.json`（画布布局元数据）。详见 [`editor/README.md`](./editor/README.md) 与 [`docs/EDITOR_ARCHITECTURE.md`](./docs/EDITOR_ARCHITECTURE.md)。
+在浏览器打开 `http://127.0.0.1:18450/`。支持 16 类指令可视化节点卡片、SVG 贝塞尔分支连线、端口吸附校验、框选多选、缩放平移、小地图导航、全结构化 `choice`/`if` 条件编辑、双向 JSON 编辑、统一撤销/重做与安全副本克隆。编辑器严格采用双文件分离：`story.json`（纯运行时 UTF-8 BOM）与 `story.editor.json`（画布布局元数据）。详见 [`editor/README.md`](./editor/README.md)、[`docs/EDITOR_ARCHITECTURE.md`](./docs/EDITOR_ARCHITECTURE.md) 与 [`docs/NODE_EDITOR_ARCHITECTURE.md`](./docs/NODE_EDITOR_ARCHITECTURE.md)。
 
 ## 禁用与还原
 
