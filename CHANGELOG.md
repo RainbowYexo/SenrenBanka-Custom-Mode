@@ -2,6 +2,94 @@
 
 本项目遵循基于阶段迭代的变更记录规范。所有条目均以实际源码、配置与测试日志为依据。
 
+## [Unreleased] - 2026-12-22（消除加载期间 cmd 闪窗）
+### Fixed
+- **彻底消除后台服务运行期间的 cmd / conhost 闪窗**：
+  - `editor/server/official_assets.py`：新增 `hidden_subprocess_kwargs()`（`CREATE_NO_WINDOW` + `STARTF_USESHOWWINDOW`/`SW_HIDE`）；将 `is_game_process_running()` 改写为纯 Win32 `ctypes` `CreateToolhelp32Snapshot` 进程快照（零子进程、`<1ms`，彻底移除高频 `tasklist.exe` 闪窗），并将 PowerShell 调用统一加上 `-NoProfile -WindowStyle Hidden` 与 `hidden_subprocess_kwargs()`。
+  - `editor/server/preview_bridge.py`：仅在心跳离线时才调用 `is_game_process_running()`；所有 PowerShell `subprocess.run(...)` 统一传入 `-NoProfile -WindowStyle Hidden` 与 `hidden_subprocess_kwargs()`。
+  - `editor/server/steam_test_runner.py`：复用 `is_game_process_running()` 并在 `taskkill` 及全部 PowerShell 调用上传入 `hidden_subprocess_kwargs()`。
+  - `editor/tests/test_official_engine.py`：新增 `test_09_no_console_flash_helpers` 回归检查，并隔离 `test_07` 的 `ensure_ipc_dir` 防止单元测试干扰用户正在运行的游戏。
+### Tested
+- 自动化测试套件：**68/68 PASS**（Python `40/40 OK` + Node.js `28/28 PASS`，含零硬编码路径与交付包审计通过）。
+
+## [Unreleased] - 2026-12-21（桥接上线全量解锁 623 项原版素材与自动缩略图）
+### Changed
+- **后端全量解锁（桥接在线零拦截）**：
+  - `editor/server/preview_bridge.py`：在 `request_image_preview()` 与 `request_audio_preview()` 中改为优先检查桥接在线状态，只要桥接上线即**无条件开放全部 623 项原版素材**（图像、背景、CG、立绘、BGM、SE、语音，不再抛出 `metadata_only` HTTP `422`）；新增 `MAX_CACHED_FRAMES = 256` 与 `_image_key_cache` LRU 缓存；`get_bridge_status()` 改为纯只读，避免瞬态进程/单元测试覆写 `config/preview_ipc_dir.txt`。
+  - `editor/server/official_assets.py`：新增 `get_fallback_stand_spec()`（同步完成前亦可通过候选元数据直出立绘）与 `get_verified_path_set()`。
+  - `editor/server/validator.py` & `editor/server/server.py`：`validate_story()` 支持 `unlock_all_original` / `verified_paths`，桥接在线或已验证素材不再产生 `ASSET_METADATA_ONLY` 警告（离线默认行为与向后兼容测试保留）。
+- **前端移除全部「禁止假预览」限制 & 自动填充缩略图**：
+  - `editor/frontend/components/assets_workspace.js`：桥接在线后全部原版素材显示绿色 **`原版可用`**（移除「该素材为 `metadata_only`，禁止假预览」与「仅索引 (禁预览)」），项目概况显示 `全部 623 项原版素材已解锁可用`；列表默认每页 `60` 项，进入背景/CG/总览页签即后台顺序自动填充真实 KiriKiriZ 缩略图；进入「角色」、切换角色或点击服装/表情即自动渲染对应透明立绘。
+  - `editor/frontend/js/preview/preview_bridge.js` & `editor/frontend/components/asset_browser.js`：桥接在线时放开全部原版场景、立绘与 BGM/SE/语音调用。
+  - `editor/tests/test_official_engine.py` 新增 `test_08_fallback_stand_spec_and_validator_unlock`。
+### Tested
+- 自动化测试套件：**67/67 PASS**（Python `39/39 OK` + Node.js `28/28 PASS`）。
+- 实机 API 直连验证（不传 `officialVerified`）：`bg_001`（`ヒロイン_芦花の部屋A.png`、`1280×720`）、`cg_010`（`1280×720`）与 `se_002`（`durationMs=364`）全部直接返回 `200`/`official_verified`。
+- 真实浏览器 QA（`http://127.0.0.1:18457/`，`0` 控制台错误、`0` HTTP ≥ 400 / `422`）：`场景 / 背景` 自动填充 `50` 张真实缩略图（`原版可用`），`事件 CG` 自动填充 `8` 张可见缩略图（`END_normal.PNG`、`SD/SD001AA.PNG`、`SD/SD002AA.PNG`、`ev101a.pimg` 等），`常陆茉子 (mako)` 点击即出图且切换 `私服 → 制服` 自动更新，`se_002` `▶ 试听` 按钮可点击。
+
+## [Unreleased] - 2026-12-21（设置页桥接/MOD 开关与后台运行中游戏自动连接）
+### Added
+- **嵌入式被动桥接（后台游戏在运行即可自动连接）**：
+  - `SenrenBankaCustomMod/engine/AssetPreviewBridge.tjs` 新增 `embeddedMode`、`ipcHintPath` 与 `setIpcDir()` / `_syncIpcDirFromHint()`；内嵌模式下 `rootLayer.visible = false` 且 `hitThreshold = 256`（不遮挡游戏画面与点击）、不静音玩家 BGM，收到 `shutdown` 时仅释放离屏渲染层并断开而不关闭游戏。
+  - `SenrenBankaCustomMod/scripts/main.tjs` 新增轻量 `_SCMAutoBridgeWatcher`（1.5s 轮询 `config/preview_ipc_dir.txt`，平时零模块加载/零开销，检测到编辑器启动即自动挂载内嵌桥接）。
+  - `SenrenBankaCustomMod/diagnostics/run_preview_bridge.tjs` 传入 `hintPath` 以支持编辑器重启后自动重连。
+- **后端 MOD 启停与防重复拉起接口**：
+  - `editor/server/official_assets.py` 新增 `_decode_krkr_escaped()`、`is_game_process_running()`、`get_mod_status()` 与 `set_mod_enabled()`（安全调用 `enable_mod.ps1` / `disable_mod.ps1` 并校验 SHA-256）。
+  - `editor/server/preview_bridge.py` 更新 `ensure_bridge_running(allow_launch=True)`：若游戏已在后台运行则自动等待内嵌桥接上线，绝不重复拉起 Steam；记录 `preBridgeModEnabled` 确保临时桥接退出后严格还原用户原有 MOD 开关状态。
+  - `editor/server/server.py` 启动即发布 `preview_ipc_dir.txt`，新增 `GET /api/mod/status`、`POST /api/mod/toggle`，并在 `GET /api/official/status` 中附带 `mod` 字段。
+- **设置页「引擎与 MOD」开关面板**：
+  - `editor/frontend/components/settings_workspace.js` 新增 **引擎与 MOD** 页签，提供 **启用实机渲染桥接**、`后台未运行时自动拉起引擎`、`检测并连接` / `启动后台引擎` / `断开连接` / `重新同步官方素材` 及 **启用自定义剧情 MOD** 开关与 `.orig` 备份/进程状态展示。
+  - `editor/frontend/js/app.js` 新增每 3s 的轻量被动连接监听（游戏在后台启动即自动切至真实 KiriKiriZ 渲染，关闭桥接绝不杀掉玩家游戏）；`top_nav.js` 底部状态栏桥接指示器支持一键直达 `设置 → 引擎与 MOD`。
+- `editor/tests/test_official_engine.py` 新增 `test_06_decode_krkr_escaped_and_mod_status` 与 `test_07_ensure_allow_launch_false_waits_cleanly`（共 7 项）。
+### Tested
+- 自动化测试套件：**66/66 PASS**（Python `38/38 OK` + Node.js `28/28 PASS`，零硬编码路径审计通过）。
+- **Steam 实机先启后连验证**：先通过 Steam 正常启动已启用 MOD 的《千恋＊万花》（PID `32028`），再启动编辑器服务（未调用 `ensure`），`< 1s` 内自动以 `mode=embedded` 连接成功并渲染真实 960×540 舞台帧（目检确认清晰无遮挡）。
+- **真实浏览器 QA**（`http://127.0.0.1:18457/`，`0` 控制台错误、`0` HTTP ≥ 400）：验证状态栏显示 `已连接后台游戏 · 实机渲染`、舞台显示 `● KiriKiriZ 实机渲染（运行中游戏）`；桥接开关 OFF→ON 切换模拟与自动重连正常；MOD 开关 OFF→ON 正确调用 `disable_mod.ps1`（SHA-256 校验通过）与 `enable_mod.ps1`。
+
+## [Unreleased] - 2026-12-21（Phase 2：检查器输入/叙事地图拖动修复、自动 KiriKiriZ 实机渲染与正版素材自动引入）
+### Added
+- **后台零手动 KiriKiriZ 实机整帧渲染**：
+  - `AssetPreviewBridge.tjs`（v0.5.6）新增 `_SCMPreviewMiniEngine` 与惰性 1920×1080 官方舞台栈（`RenderAdapter` + `SceneManager` + `CharacterManager` + `OriginalUiRenderer` + `ChoiceManager`），支持 `render_stage` 与 `scan_official_assets` 指令；`run_preview_bridge.tjs` 静音标题页 BGM 并离屏挂起窗口。
+  - `preview_bridge.py` 新增 `ensure_bridge_running()`（启动后首个心跳自动将 `senrenbanka.cfu` 还原为 `bootstrap/startup.tjs`）、`request_stage_preview()`（SHA-1 64 帧 LRU 缓存）与 `request_scan_official_assets()`；保留未传 `officialVerified` 时对 `metadata_only` 素材的 HTTP `422` 拦截。
+  - `preview_renderer.js` 在引擎在线且 `stageCapable` 时自动请求 `POST /api/preview/stage` 显示真实游戏画面（绿色 `● KiriKiriZ 实机渲染` 角标 + 透明点击热区），离线或启动中诚实回退模拟占位。
+- **正版《千恋＊万花》只读校验与官方素材自动引入**：
+  - 新增 `editor/server/official_assets.py`：只读核验 `SenrenBanka.exe`、`.sig`、6 个官方 `.xp3`/`.sig` 及 `senrenbanka.cfu`，缓存虚拟路径与纯文本立绘元数据至 Git 忽略的 `editor/data/official_verified_assets.json`（零提取/零拷贝官方二进制）。
+  - 扩展 `server.py`（`GET /api/official/status|assets|characters|characters/<id>`、`POST /api/assets/preview/ensure`、`POST /api/official/sync`、`POST /api/preview/stage`）。
+  - 确定性排序并优选默认服装与表情（芳乃 `巫女服 / 01`、其余主流角色 `私服 / 01`、瑞羽 `白衣 / 01`）。
+- 新增后端单元测试 `editor/tests/test_official_engine.py`（5 项）。
+### Fixed
+- **修复检查器文本框无法正常输入与多行首行裁切**：`property_panel.js` 增加 IME 安全 `compositionstart/compositionend` guards、`rows="4"` 与 `dispose()`；`inspector_drawer.js` 持久化 `#lg-inspector-pane` 容器且跳过 `nodeEdit`/`officialStatus` 重绘；`editor.css` 补充 `.form-row textarea { min-height: 76px; }`；`script_workspace.js` 在 `nodeEdit` 时轻量同步内联卡片并防抖刷新实机预览。
+- **修复叙事地图无法拖动**：`narrative_map.js` 支持空白背景拖拽平移（左键/中键）、光标居中滚轮缩放（`0.3–2.0×`）、单张段落卡片拖拽并实时重绘 SVG 贝塞尔连线、`适应全部` 与 `复位布局`；`editor.css` 补充 `.nm-canvas-wrap` 抓手光标与 `touch-action: none`。
+- **修复非 Demo 角色立绘预览与子视图切换残留**：`query_official_assets` 与 `preview_bridge.py` 补齐 `officialVerified` 场景下从缓存读取 `standSpec` 的兜底；`assets_workspace.js` 切换子视图时清空旧预览帧并优先选中 `standSpec.defaultDress`/`defaultFace`。
+### Tested
+- 自动化测试套件：**64/64 PASS**（Python `36/36 OK` + Node.js `28/28 PASS`）。
+- 实机与浏览器冷启动端到端 QA（`http://127.0.0.1:18457/`，清空官方缓存、临时副本 `_qa_phase2_copy`）：
+  - **后台自动拉起实机渲染**：冷启动 12s 内上线 `KiriKiriZ 1.2.0.3`（`stageCapable: true`），`senrenbanka.cfu` 自动还原为 `bootstrap/startup.tjs`；编辑器预览显示 `● KiriKiriZ 实机渲染` 真实舞台帧。
+  - **官方素材自动引入**：**617/617** 条索引虚拟路径实机校验通过、**10/10** 名官方角色完整同步（含 `mako`/`lena` 等非 Demo 角色 `dresses`/`faces`/`standSpec`）；`仅索引` 事件 CG `ev105a.pimg` 与 `常陆茉子 (mako)` 透明立绘均自动实机出图并成功导入副本。
+  - **检查器输入 & 叙事地图拖动**：连续中文多行输入不失焦、无首行裁切、实时同步中心卡片与 KiriKiriZ 画面；故事地图平移、缩放至 `112%`、拖卡与蓝图节点拖拽全部通过；控制台错误 `0`、HTTP ≥ 400 为 `0`；正式 `demo/story.json` 与原版目录零改动，退出后零残留进程。
+
+## [Unreleased] - 2026-12-21（LetsGal Studio 风格 Web 可视化编辑器重构）
+### Added
+- 新增无 DOM 纯 JS 剧本与分析核心 `editor/frontend/js/script_model.js`：`buildScriptOutline`（章节/片段大纲与引用统计）、`computeStageSnapshotAt`（所见即所得舞台快照与背景/立绘/BGM/章节「状态来源」溯源）、`analyzeNarrative`（宏观拓扑、变量读写、分支索引与结局可达性）及 `computeAssetUsageMap`/`getAssetUsage`（资产引用计数）。
+- 新增 LetsGal Studio (v4.0.x) 风格前端模块（零构建依赖、纯 ES Modules）：
+  - `top_nav.js`（单行顶栏、前进/后退导航、项目菜单下拉、剧本/资产/叙事地图/设置标签、`▶ 运行` 分裂按钮与底部状态栏）。
+  - `script_workspace.js`（三栏所见即所得剧本工作台：左大纲树、中「卡片/纯文本稿纸/JSON」三视图与 IME 安全内联编辑 + `Enter` 连续对白 + `Tab` 多列指令与角色表情菜单、右常驻 16:9 实时预览 + OP 进度条 + 状态来源靶心定位 + 可拖动纯净画中画浮窗）。
+  - `inspector_drawer.js`（最右侧停靠抽屉与 32px 竖排停靠条：检查器 / 诊断 / 双向 JSON）。
+  - `assets_workspace.js`（三栏资产中心：资源总览带绿色 `已引用 N` / 黄色 `未引用` 角标与项目概况、以及三栏角色管理工作台）。
+  - `narrative_map.js`（5 视角叙事地图：故事地图宏观拓扑、节点蓝图［复用 `node_workspace.js`］、变量管理、路线与结局分析、剧情检查）。
+  - `debug_workspace.js`（四向调试工作台：执行流、大 16:9 舞台、运行变量实时改写、决策、断点、错误/Steam 实机报告、内存快照保存/恢复与可筛选 OP 时间轴）。
+  - `settings_workspace.js`（画面与主题：浅色/深色/跟随系统、5 套界面配色［白学家/砂耶之歌/雾蓝档案/樱色恋歌/暮色绘恋］、高级/基础布局、卡片/平铺样式、界面缩放与项目元信息设置）。
+  - `command_palette.js`（`Ctrl+K` 全局搜索台词/标签/素材/模块）。
+- 新增纯 JS 单元测试 `editor/tests/test_letsgal_ui_models.mjs`（5 项）。
+### Changed
+- 重构 `editor/frontend/index.html`、`editor/frontend/css/editor.css`、`editor/frontend/js/store.js` 与 `editor/frontend/js/app.js`：全面对齐 LetsGal Studio 视觉 Token 与布局体系，所有 UI 偏好仅存 `localStorage`，保持 `story.json` 双文件隔离与 `EDITOR_VERSION = "0.5.5"` 向后兼容。
+### Fixed
+- 修复 `script_model.js` 中 `getAssetUsage` 对 `character_stand` 未合并 `char:<id>` 引用数的问题。
+- 修复浏览器 QA 发现的资产中心「资源总览 → 已引用」分页截断、角色管理「服装方案」读取 `.costume` 字段、`debug_workspace.js`「继续」按钮在 `say` 等待节点上原地重复执行、模拟水印遮挡左上角章节丝带、以及 `node-bp-btn` 断点圆点按钮样式问题。
+### Tested
+- 自动化测试套件：**59/59 PASS**（Node.js `28/28` + Python `31/31`）。
+- 真实浏览器端到端 QA（`http://127.0.0.1:18457/`，1440×900）：全 5 大工作台与 `_qa_letsgal_copy` 副本流程实测通过（0 条 HTTP ≥ 400 请求、0 条控制台 JS 错误）；复测确认资产「已引用 21 项」、角色服装「巫女服」、故事地图展开、调试「继续」推进与水印分离均已修复；正式 `demo/story.json`（`13985` 字节 UTF-8 BOM）零改动。
+
 ## [Unreleased] - 2026-12-20（官方 UI 像素级复刻、内嵌原版字体、说话人头像与标题 BGM 静音修复）
 ### Changed
 - **全运行时官方 UI 像素级复刻（零官方素材提取）**：`OriginalUiRenderer.tjs` 直接在运行时复用游戏已挂载的 `uipsd/cn/window_cn.pimg`、`uipsd/quickmenu.pimg`、`uipsd/chapter.pimg`、`uipsd/cn/sl_save_cn.pimg`、`uipsd/cn/sl_load_cn.pimg`、`uipsd/cn/dialog_cn.pimg`、`uipsd/cn/backlog_cn.pimg` 与 `image/sys/clickglyph.png`，像素级还原对话框叠加色（`0x00B75E74`）、章节角标、底部快捷栏、和纸存读档面板（`DATE`/`CHAPTER`/`COMMENT`、`0001-01..12`、`NEW` 角标与坏档红框）、确认弹窗与 Backlog（单滑块与语音重播按钮）。

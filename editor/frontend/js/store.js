@@ -7,6 +7,9 @@ import {
   computeNodeFingerprint,
   connectPorts as gmConnectPorts,
   createBoundNodeFromAsset as gmCreateBoundNodeFromAsset,
+  createDefaultNode,
+  collectExistingIds,
+  collectExistingLabels,
   deleteNodes as gmDeleteNodes,
   disconnectEdge as gmDisconnectEdge,
   duplicateNodes as gmDuplicateNodes,
@@ -18,6 +21,39 @@ import {
   reconcileEditorMeta,
 } from "./graph_model.js";
 import { createHistory } from "./history.js";
+
+const UI_PREFS_STORAGE_KEY = "scm_letsgal_prefs_v1";
+const DEFAULT_UI_PREFS = {
+  themeMode: "dark",       // "dark" | "light" | "system"
+  palette: "white_album",  // "white_album" | "saya" | "blue_archive" | "sakura" | "twilight"
+  layoutMode: "advanced",  // "advanced" | "basic"
+  cardStyle: "card",       // "card" | "flat"
+  uiScale: 100,            // 80..150
+  bridgeEnabled: true,     // allow KiriKiriZ live preview bridge auto-connect
+  bridgeAutoLaunch: true,  // auto-launch background engine via Steam if game isn't running
+};
+
+function loadUiPrefs() {
+  try {
+    if (typeof localStorage === "undefined") return { ...DEFAULT_UI_PREFS };
+    const raw = localStorage.getItem(UI_PREFS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_UI_PREFS };
+    const parsed = JSON.parse(raw);
+    return { ...DEFAULT_UI_PREFS, ...(parsed && typeof parsed === "object" ? parsed : {}) };
+  } catch {
+    return { ...DEFAULT_UI_PREFS };
+  }
+}
+
+function saveUiPrefs(prefs) {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(UI_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+    }
+  } catch {
+    // Non-fatal in private browsing or Node unit tests
+  }
+}
 
 export function nodeLayoutKey(node, idx, editor = null) {
   if (editor?.nodeOrder?.[idx]) return editor.nodeOrder[idx];
@@ -49,18 +85,45 @@ export function createStore() {
     jsonView: "node",       // node | story | editor
     catalog: { total: 0, filtered: 0, countsByType: {}, countsByStatus: {}, characters: [], items: [] },
     customAssets: { total: 0, items: [] },
-    assetFilter: { type: "", status: "", character: "", format: "", archive: "", q: "", sort: "id", order: "asc", page: 1, pageSize: 30 },
+    assetFilter: { type: "", status: "", character: "", format: "", archive: "", q: "", sort: "id", order: "asc", page: 1, pageSize: 60 },
     assetCategories: null,
-    assetQueryResult: { total: 0, filtered: 0, page: 1, pageSize: 30, totalPages: 1, items: [] },
+    assetQueryResult: { total: 0, filtered: 0, page: 1, pageSize: 60, totalPages: 1, items: [] },
     selectedAsset: null,
     assetCharacters: [],
     selectedCharacterDetail: null,
     favorites: { global: [], story: [], assetIds: [], count: 0 },
     recent: { assets: [], audio: [], characters: [] },
-    previewBridge: { online: false, reason: "" },
+    previewBridge: { online: false, state: "offline", mode: "", gameRunning: false, stageCapable: false, reason: "" },
+    modStatus: { cfuExists: false, backupExists: false, enabled: false, mode: "unknown", startupTarget: "", gameRunning: false },
+    officialStatus: {
+      install: { installed: false, verified: false, gameDir: "", reason: "" },
+      synced: false,
+      syncedAt: "",
+      verifiedPathCount: 0,
+      characterCount: 0,
+    },
+    officialCharacters: [],
+    officialAssetsResult: { ok: false, total: 0, filtered: 0, page: 1, pageSize: 40, totalPages: 1, items: [] },
     assetStudioOpen: false,
     activeDebugIndex: null,
     highlightErrorField: null,
+    // LetsGal Studio Workbench state (UI-only, never written into story.json)
+    activeModule: "script",          // "script" | "assets" | "map" | "debug" | "settings"
+    scriptViewMode: "cards",         // "cards" | "prose" | "json"
+    activeSectionLabel: null,        // null = show all, string = filter section
+    rightDockTab: "inspector",       // "inspector" | "diagnostics" | "json" | null
+    previewOpts: {
+      inheritPrevious: true,
+      autoFollow: true,
+      pipOpen: false,
+      toolTab: "overview",           // "overview" | "vars" | "stage" | "sources" | "inspector"
+    },
+    mapSubView: "story_map",         // "story_map" | "blueprint" | "variables" | "analysis" | "check"
+    assetSubView: "overview",        // "overview" | "characters" | "scenes" | "audio" | "custom" | "favorites" | "recent"
+    settingsSubView: "display",      // "display" | "project" | "shortcuts" | "about"
+    uiPrefs: loadUiPrefs(),
+    navHistory: ["script"],
+    navCursor: 0,
     get selectedIndex() {
       return state.selectedIndices.length > 0 ? state.selectedIndices[state.selectedIndices.length - 1] : null;
     },
@@ -100,7 +163,7 @@ export function createStore() {
   }
 
   function emit(reason = "update") {
-    if (reason !== "layoutDrag" && reason !== "viewportPan" && reason !== "catalog" && reason !== "customAssets") {
+    if (reason !== "layoutDrag" && reason !== "viewportPan" && reason !== "catalog" && reason !== "customAssets" && reason !== "moduleChange" && reason !== "uiPrefs") {
       syncDirty();
     }
     for (const fn of listeners) fn(state, reason);
@@ -505,6 +568,119 @@ export function createStore() {
     markSaved(storySaved, editorSaved) {
       history.markSaved(storySaved, editorSaved, snapshot());
       syncDirty();
+    },
+
+    // --- LetsGal Studio Workbench actions ---
+    setModule(mod, pushNav = true) {
+      const allowed = new Set(["script", "assets", "map", "debug", "settings"]);
+      if (!allowed.has(mod)) return;
+      if (state.activeModule === mod) return;
+      state.activeModule = mod;
+      if (pushNav) {
+        state.navHistory = state.navHistory.slice(0, state.navCursor + 1);
+        state.navHistory.push(mod);
+        if (state.navHistory.length > 30) state.navHistory.shift();
+        state.navCursor = state.navHistory.length - 1;
+      }
+      emit("moduleChange");
+    },
+
+    navBack() {
+      if (state.navCursor <= 0) return false;
+      state.navCursor -= 1;
+      state.activeModule = state.navHistory[state.navCursor];
+      emit("moduleChange");
+      return true;
+    },
+
+    navForward() {
+      if (state.navCursor >= state.navHistory.length - 1) return false;
+      state.navCursor += 1;
+      state.activeModule = state.navHistory[state.navCursor];
+      emit("moduleChange");
+      return true;
+    },
+
+    setUiPrefs(patch) {
+      state.uiPrefs = { ...state.uiPrefs, ...(patch || {}) };
+      saveUiPrefs(state.uiPrefs);
+      emit("uiPrefs");
+    },
+
+    updateStoryMeta(patchFn, label = "修改项目信息") {
+      if (!state.story) return;
+      patchFn(state.story);
+      history.push(snapshot(label), label);
+      emit("storyMeta");
+    },
+
+    updateStoryVariables(patchFn, label = "修改初始变量") {
+      if (!state.story) return;
+      if (!state.story.variables || typeof state.story.variables !== "object") {
+        state.story.variables = {};
+      }
+      patchFn(state.story.variables);
+      history.push(snapshot(label), label);
+      emit("storyMeta");
+    },
+
+    updateStoryCharacters(patchFn, label = "修改角色定义") {
+      if (!state.story) return;
+      if (!state.story.characters || typeof state.story.characters !== "object") {
+        state.story.characters = {};
+      }
+      patchFn(state.story.characters);
+      history.push(snapshot(label), label);
+      emit("storyMeta");
+    },
+
+    insertNodeAt(index, type, initPatch = null) {
+      if (!state.story || !state.editor) return null;
+      const script = state.story.script;
+      const clamped = Math.max(0, Math.min(script.length, Number(index)));
+      const existingIds = collectExistingIds(state.story, state.editor);
+      const existingLabels = collectExistingLabels(state.story);
+      const node = createDefaultNode(type, existingIds, existingLabels, state.story);
+      if (typeof initPatch === "function") initPatch(node);
+      const uid = node.id;
+      script.splice(clamped, 0, node);
+      if (!Array.isArray(state.editor.nodeOrder)) state.editor.nodeOrder = [];
+      state.editor.nodeOrder.splice(clamped, 0, uid);
+      if (!state.editor.nodes) state.editor.nodes = {};
+      const prevUid = clamped > 0 ? state.editor.nodeOrder[clamped - 1] : null;
+      const prevMeta = prevUid ? state.editor.nodes[prevUid] : null;
+      state.editor.nodes[uid] = {
+        x: prevMeta ? prevMeta.x : 80,
+        y: prevMeta ? prevMeta.y + (prevMeta.height || 96) + 28 : 60,
+        width: 290,
+        height: estimateNodeHeight(node, false),
+        collapsed: false,
+        fingerprint: computeNodeFingerprint(node),
+      };
+      state.selectedEdge = null;
+      state.selectedIndices = [clamped];
+      history.push(snapshot(`插入 ${type}`), `插入 ${type}`);
+      emit("structureChange");
+      return clamped;
+    },
+
+    convertNodeType(idx, newType, extraPatch = null) {
+      if (!state.story?.script?.[idx] || !state.editor) return false;
+      const oldNode = state.story.script[idx];
+      if (!oldNode) return false;
+      const existingIds = collectExistingIds(state.story, state.editor);
+      const existingLabels = collectExistingLabels(state.story);
+      const fresh = createDefaultNode(newType, existingIds, existingLabels, state.story);
+      if (oldNode.id) fresh.id = oldNode.id;
+      if (typeof oldNode.text === "string" && (newType === "say" || newType === "narrate")) {
+        fresh.text = oldNode.text;
+      }
+      if (typeof extraPatch === "function") extraPatch(fresh, oldNode);
+      state.story.script[idx] = fresh;
+      refreshFingerprint(idx);
+      history.push(snapshot(`转换为 ${newType}`), `转换为 ${newType}`);
+      emit("structureChange");
+      return true;
     },
   };
 }

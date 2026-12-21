@@ -82,10 +82,35 @@ export const api = {
   recordRecent: (kind, item) =>
     requestJson("/api/assets/recent", { method: "POST", body: JSON.stringify({ kind, item }) }),
   getPreviewStatus: () => requestJson("/api/assets/preview/status"),
-  requestImagePreview: (assetId, storyId = "", options = {}) =>
+  getOfficialStatus: () => requestJson("/api/official/status"),
+  getModStatus: () => requestJson("/api/mod/status"),
+  setModEnabled: (enabled) =>
+    requestJson("/api/mod/toggle", { method: "POST", body: JSON.stringify({ enabled: Boolean(enabled) }) }),
+  ensurePreviewBridge: (allowLaunch = true) =>
+    requestJson("/api/assets/preview/ensure", { method: "POST", body: JSON.stringify({ allowLaunch: Boolean(allowLaunch) }) }),
+  shutdownPreviewBridge: () =>
+    requestJson("/api/assets/preview/shutdown", { method: "POST", body: "{}" }),
+  syncOfficialAssets: () => requestJson("/api/official/sync", { method: "POST", body: "{}" }),
+  queryOfficialAssets: (params = {}) => {
+    const sp = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== null && v !== "") sp.set(k, String(v));
+    }
+    const qs = sp.toString();
+    return requestJson(`/api/official/assets${qs ? `?${qs}` : ""}`);
+  },
+  listOfficialCharacters: () => requestJson("/api/official/characters"),
+  getOfficialCharacterDetail: (characterId) =>
+    requestJson(`/api/official/characters/${encodeURIComponent(characterId)}`),
+  requestStagePreview: (stage) =>
+    requestJson("/api/preview/stage", {
+      method: "POST",
+      body: JSON.stringify({ stage }),
+    }),
+  requestImagePreview: (assetId, storyId = "", options = {}, officialVerified = false) =>
     requestJson("/api/assets/preview/image", {
       method: "POST",
-      body: JSON.stringify({ assetId, storyId, options }),
+      body: JSON.stringify({ assetId, storyId, options, officialVerified }),
     }),
   requestAudioPreview: (action, payload = {}) =>
     requestJson("/api/assets/preview/audio", {

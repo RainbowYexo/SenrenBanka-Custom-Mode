@@ -1,51 +1,54 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark" data-palette="white_album">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SenrenBanka Story Editor — Stage 5-5 (v0.5.5)</title>
+  <title>SenrenBanka Studio — 可视化剧情编辑器 (v0.5.5)</title>
   <link rel="stylesheet" href="css/editor.css" />
 </head>
 <body>
-  <div id="app" class="app-shell">
-    <header id="toolbar" class="toolbar"></header>
+  <div id="app" class="lg-shell">
+    <!-- Top Single-Line Navigation Bar -->
+    <header id="top-nav" class="lg-topbar"></header>
 
-    <aside id="asset-browser" class="panel panel-left">
-      <div class="panel-header">
-        <span>素材浏览器</span>
-        <span id="asset-count-badge" class="badge badge-muted">0</span>
-      </div>
-      <div id="asset-browser-body" class="panel-body"></div>
-    </aside>
+    <!-- Main Workbench Body -->
+    <div class="lg-body">
+      <main id="workspace-host" class="lg-workspace-host">
+        <section id="view-script" class="lg-view"></section>
+        <section id="view-assets" class="lg-view hidden"></section>
+        <section id="view-map" class="lg-view hidden"></section>
+        <section id="view-debug" class="lg-view hidden"></section>
+        <section id="view-settings" class="lg-view hidden"></section>
+      </main>
 
-    <main id="node-workspace" class="workspace">
-      <div id="canvas-toolbar" class="canvas-toolbar"></div>
-      <div id="canvas-viewport" class="canvas-viewport">
-        <div id="canvas-stage" class="canvas-world">
-          <svg id="canvas-edges-svg" class="canvas-edges-svg" xmlns="http://www.w3.org/2000/svg"></svg>
-          <div id="canvas-nodes-layer" class="canvas-nodes-layer"></div>
-        </div>
-        <div id="canvas-marquee" class="canvas-marquee hidden"></div>
-        <div id="canvas-minimap" class="canvas-minimap" title="点击或拖动以快速导航画布">
-          <svg id="minimap-svg" xmlns="http://www.w3.org/2000/svg"></svg>
-        </div>
-        <div id="canvas-hint" class="canvas-hint">滚轮缩放 · 中键/空白拖动平移 · Shift+拖动框选 · 右侧圆点拖至左侧圆点连线</div>
-      </div>
-    </main>
+      <div id="right-drawer-resizer" class="lg-resizer lg-resizer-v"></div>
+      <aside id="right-dock-drawer" class="lg-right-drawer"></aside>
+      <nav id="right-dock-rail" class="lg-dock-rail" aria-label="右侧工具栏"></nav>
+    </div>
 
-    <aside id="property-panel" class="panel panel-right">
-      <div class="panel-header">
-        <span>属性面板</span>
-        <span id="prop-node-badge" class="badge badge-muted">未选中</span>
-      </div>
-      <div id="property-panel-body" class="panel-body"></div>
-    </aside>
-
-    <section id="diagnostics-panel" class="panel panel-bottom">
-      <div id="diag-tabs" class="diag-tabs"></div>
-      <div id="diag-body" class="diag-body"></div>
-    </section>
+    <!-- Bottom Status Bar -->
+    <footer id="status-bar" class="lg-statusbar"></footer>
   </div>
+
+  <!-- Tab Multi-Column Command & Expression Menu -->
+  <div id="tab-command-menu" class="lg-tab-menu hidden" role="dialog" aria-label="指令与角色菜单"></div>
+
+  <!-- Global Command / Search Palette (Ctrl+K) -->
+  <div id="cmd-palette-backdrop" class="lg-palette-backdrop hidden">
+    <div id="cmd-palette-dialog" class="lg-palette-dialog" role="dialog" aria-label="全局搜索"></div>
+  </div>
+
+  <!-- Picture-in-Picture Draggable Live Preview Window -->
+  <div id="pip-preview" class="lg-pip hidden">
+    <div class="lg-pip-head" id="pip-drag-handle">
+      <span>实时预览 · 画中画</span>
+      <button id="pip-close-btn" class="lg-icon-btn" title="收起画中画">×</button>
+    </div>
+    <div id="pip-stage-host" class="lg-pip-body"></div>
+  </div>
+
+  <!-- Dropdown Menu Portal -->
+  <div id="dropdown-portal" class="lg-dropdown hidden"></div>
 
   <!-- Toast notifications -->
   <div id="toast-container" class="toast-container"></div>

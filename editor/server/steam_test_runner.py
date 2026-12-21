@@ -21,6 +21,7 @@ from typing import Any
 
 from .asset_api import get_catalog_path_index
 from .config import MOD_ROOT, PROJECT_ROOT, STORIES_ROOT, UTF8_BOM, get_steam_game_dir
+from .official_assets import hidden_subprocess_kwargs, is_game_process_running
 from .preview_bridge import _cache_frame, _convert_ephemeral_bmp_to_png
 from .validator import validate_story
 
@@ -182,21 +183,18 @@ def _read_tjs_log(path: Path) -> list[str]:
 
 
 def _count_senren_procs() -> int:
-    try:
-        res = subprocess.run(
-            ["tasklist", "/FI", "IMAGENAME eq SenrenBanka.exe", "/NH"],
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        return sum(1 for ln in res.stdout.splitlines() if "SenrenBanka.exe" in ln)
-    except Exception:
-        return 0
+    return 1 if is_game_process_running() else 0
 
 
 def _kill_senren_procs() -> None:
     try:
-        subprocess.run(["taskkill", "/F", "/IM", "SenrenBanka.exe"], capture_output=True, timeout=5)
+        subprocess.run(
+            ["taskkill", "/F", "/IM", "SenrenBanka.exe"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=5,
+            **hidden_subprocess_kwargs(),
+        )
     except Exception:
         pass
 
@@ -204,11 +202,13 @@ def _kill_senren_procs() -> None:
 def _restore_normal_mod() -> bool:
     try:
         res = subprocess.run(
-            ["powershell", "-ExecutionPolicy", "Bypass", "-File", str(ENABLE_MOD_PS1)],
+            ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-File", str(ENABLE_MOD_PS1)],
             cwd=str(PROJECT_ROOT),
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=15,
+            **hidden_subprocess_kwargs(),
         )
         return res.returncode == 0
     except Exception:
@@ -281,11 +281,13 @@ def run_steam_live_test(
 
             # 3. Temporarily point senrenbanka.cfu startup= at runner
             en = subprocess.run(
-                ["powershell", "-ExecutionPolicy", "Bypass", "-File", str(ENABLE_MOD_PS1), "-StartupScript", str(runner_tjs)],
+                ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-File", str(ENABLE_MOD_PS1), "-StartupScript", str(runner_tjs)],
                 cwd=str(PROJECT_ROOT),
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
                 timeout=15,
+                **hidden_subprocess_kwargs(),
             )
             if en.returncode != 0:
                 raise RuntimeError(f"Failed switching MOD startup: {en.stderr or en.stdout}")

@@ -196,9 +196,10 @@ export function mountAssetBrowser(bodyEl, countBadgeEl, store, actions) {
       return;
     }
     if (IMAGE_TYPES.has(asset.assetType)) {
-      if ((asset.verificationStatus || "metadata_only") === "metadata_only") {
+      const bridgeUnlocked = Boolean(store.state.previewBridge?.online || store.state.officialStatus?.synced);
+      if (!bridgeUnlocked && (asset.verificationStatus || "metadata_only") === "metadata_only") {
         previewState.code = "METADATA_ONLY_PREVIEW_BLOCKED";
-        previewState.error = "此素材仅索引 (metadata_only)，未经过实机路径/渲染验证，系统已拒绝预览。";
+        previewState.error = "桥接未连接，请连接 KiriKiriZ 后解锁全部原版素材预览。";
         renderStudioRight();
         return;
       }
@@ -764,7 +765,7 @@ export function mountAssetBrowser(bodyEl, countBadgeEl, store, actions) {
             <option value="1" ${previewState.zoom === "1" ? "selected" : ""}>100%</option>
             <option value="1.5" ${previewState.zoom === "1.5" ? "selected" : ""}>150%</option>
           </select>
-          ${!isCustom && vs !== "metadata_only" ? `<button class="btn btn-xs" id="pv-reload">重新渲染</button>` : ""}
+          ${!isCustom && (vs !== "metadata_only" || store.state.previewBridge?.online) ? `<button class="btn btn-xs" id="pv-reload">重新渲染</button>` : ""}
         </div>
         ${asset.assetType === "character_stand" && asset.standSpec ? `
           <div class="form-row-inline" style="margin-bottom:5px;">
@@ -786,7 +787,7 @@ export function mountAssetBrowser(bodyEl, countBadgeEl, store, actions) {
               ? `<img src="${esc(previewState.url)}" alt="${esc(asset.storagePath)}" style="${zStyle}" />`
               : `<div class="preview-blocked">
                   <div style="color:${previewState.code === "METADATA_ONLY_PREVIEW_BLOCKED" ? "var(--err)" : "var(--warn)"};font-weight:600;margin-bottom:4px;">
-                    ${esc(previewState.code === "METADATA_ONLY_PREVIEW_BLOCKED" ? "禁止预览 (metadata_only)" : "预览不可用")}
+                    ${esc(previewState.code === "METADATA_ONLY_PREVIEW_BLOCKED" ? "等待桥接连接以解锁预览" : "预览不可用")}
                   </div>
                   <div style="font-size:11px;color:var(--text-muted);line-height:1.4;">${esc(previewState.error || "请点击「重新渲染」尝试通过 Steam 预览桥接加载。")}</div>
                 </div>`}
@@ -805,12 +806,12 @@ export function mountAssetBrowser(bodyEl, countBadgeEl, store, actions) {
             <audio controls style="width:100%;" src="/api/assets/custom/file?path=${encodeURIComponent(asset.relPath || asset.storagePath)}"></audio>
           </div>
         `;
-      } else if (vs === "metadata_only") {
+      } else if (vs === "metadata_only" && !store.state.previewBridge?.online && !store.state.officialStatus?.synced) {
         previewHtml = `
           <div class="preview-stage">
             <div class="preview-blocked">
-              <div style="color:var(--err);font-weight:600;margin-bottom:4px;">禁止试听 (metadata_only)</div>
-              <div style="font-size:11px;color:var(--text-muted);">该音频仅索引未实机验证，不允许伪造试听状态。</div>
+              <div style="color:var(--warn);font-weight:600;margin-bottom:4px;">等待桥接连接</div>
+              <div style="font-size:11px;color:var(--text-muted);">连接 KiriKiriZ 桥接后将自动解锁全部原版音频试听。</div>
             </div>
           </div>
         `;

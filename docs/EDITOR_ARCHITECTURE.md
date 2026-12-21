@@ -1,7 +1,7 @@
 # SenrenBanka Story Editor — 架构设计文档 (`EDITOR_ARCHITECTURE.md`)
 
 > **适用范围**：阶段 5（Web 可视化剧情编辑器）  
-> **当前实现**：阶段 5-5 最终整合版（`v0.5.5`，全 5 个子阶段均已完成并通过实机验收）  
+> **当前实现**：阶段 5-5 最终整合版 + LetsGal Studio 重构 + Phase 2 实机联动（`EDITOR_VERSION = "0.5.5"`，自动后台 KiriKiriZ 整帧渲染、只读正版校验与官方素材自动引入、检查器 IME 安全输入与叙事地图交互）  
 > **核心原则**：直接操作现有 `stories/<id>/story.json` 与 `assets/original_asset_catalog.json`，**不重写 `StoryEngine`**、**不发明不兼容剧本格式**、**不复制官方 XP3 素材**、**不修改原版游戏 EXE/DLL/XP3/savedata**。
 
 ---
@@ -22,7 +22,7 @@
 
 - **后端**：Python 3.12 标准库 `http.server.ThreadingHTTPServer`（**零第三方运行时依赖**，开箱即用）。
   - 仅绑定 `127.0.0.1`（默认端口 `18450`），禁止对外暴露。
-- **前端**：原生 HTML5 + CSS3 + ES Modules JavaScript（零打包构建步骤、深色专业编辑器主题、本地即开即用）。
+- **前端**：原生 HTML5 + CSS3 + ES Modules JavaScript（零打包构建步骤；已升级为 **LetsGal Studio v4.0.x 风格**多工作台：剧本/资产/叙事地图/调试/设置，支持深色/浅色 × 5 套界面配色、高级/基础布局、右侧停靠抽屉与 `Ctrl+K` 全局搜索，UI 偏好仅存 `localStorage`）。
 - **验证与测试**：Python `unittest` + 真实浏览器实机验证 + Steam `test_stage4_step4_integration.tjs` 兼容性回归。
 
 ---

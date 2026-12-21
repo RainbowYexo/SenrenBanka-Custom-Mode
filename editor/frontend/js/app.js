@@ -1,13 +1,15 @@
-// Main bootstrap for SenrenBanka Story Editor (Stage 5-2, v0.5.2)
+// Main bootstrap for SenrenBanka Studio (LetsGal Studio Workbench UI, v0.5.5)
 import { api } from "./api.js";
 import { getNodeLabels, sanitizeExportStory } from "./graph_model.js";
 import { createStore } from "./store.js";
-import { mountToolbar } from "../components/toolbar.js";
-import { mountAssetBrowser } from "../components/asset_browser.js";
-import { mountNodeWorkspace } from "../components/node_workspace.js";
-import { mountPropertyPanel } from "../components/property_panel.js";
-import { mountDiagnosticsPanel } from "../components/diagnostics_panel.js";
-import { mountPreviewDebugger } from "./preview/preview_controls.js";
+import { mountTopNav } from "../components/top_nav.js";
+import { mountScriptWorkspace } from "../components/script_workspace.js";
+import { mountAssetsWorkspace } from "../components/assets_workspace.js";
+import { mountNarrativeMap } from "../components/narrative_map.js";
+import { mountDebugWorkspace } from "../components/debug_workspace.js";
+import { mountSettingsWorkspace } from "../components/settings_workspace.js";
+import { mountInspectorDrawer } from "../components/inspector_drawer.js";
+import { mountCommandPalette } from "../components/command_palette.js";
 
 const store = createStore();
 const toastContainer = document.getElementById("toast-container");
@@ -45,6 +47,39 @@ modalBackdrop.addEventListener("click", (e) => {
   if (e.target === modalBackdrop) closeModal();
 });
 
+// Theme & UI Scale Applier
+function applyUiPrefs() {
+  const prefs = store.state.uiPrefs || {};
+  const mode = prefs.themeMode || "dark";
+  const resolved = mode === "system"
+    ? (window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark")
+    : mode;
+  document.documentElement.dataset.theme = resolved;
+  document.documentElement.dataset.palette = prefs.palette || "white_album";
+  const scale = Number(prefs.uiScale || 100);
+  document.documentElement.style.fontSize = `${Math.round((13 * scale) / 100)}px`;
+}
+
+try {
+  window.matchMedia?.("(prefers-color-scheme: light)").addEventListener("change", applyUiPrefs);
+} catch {}
+
+// Module view switcher
+const viewEls = {
+  script: document.getElementById("view-script"),
+  assets: document.getElementById("view-assets"),
+  map: document.getElementById("view-map"),
+  debug: document.getElementById("view-debug"),
+  settings: document.getElementById("view-settings"),
+};
+
+function syncActiveView() {
+  const mod = store.state.activeModule || "script";
+  for (const [k, el] of Object.entries(viewEls)) {
+    el?.classList.toggle("hidden", k !== mod);
+  }
+}
+
 async function refreshStoryList() {
   const res = await api.listStories();
   store.state.stories = res.stories || [];
@@ -57,7 +92,7 @@ async function openStory(storyId) {
     await refreshFavorites();
     await refreshAssetCategories();
     await refreshAssets();
-    toast(`已加载剧情：${data.story.title || data.storyId} (${data.story.script.length} 节点)`, "ok");
+    toast(`已加载剧情：${data.story.title || data.storyId} (${data.story.script.length} 块)`, "ok");
   } catch (err) {
     toast(`加载剧情失败：${err.message}`, "error");
   }
@@ -85,7 +120,7 @@ async function saveCurrent() {
   } catch (err) {
     if (err.payload?.validation) {
       st.validation = err.payload.validation;
-      st.diagTab = "diagnostics";
+      st.rightDockTab = "diagnostics";
       store.emit("validation");
     }
     toast(`保存被拒绝：${err.message}`, "error");
@@ -97,7 +132,7 @@ async function runValidate() {
   if (!st.storyId || !st.story) return;
   try {
     st.validation = await api.validateStory(st.storyId, st.story);
-    st.diagTab = "diagnostics";
+    st.rightDockTab = "diagnostics";
     store.emit("validation");
     toast(
       st.validation.ok
@@ -112,12 +147,7 @@ async function runValidate() {
 
 async function refreshCatalog() {
   try {
-    const f = store.state.assetFilter;
-    const res = await api.getCatalog({
-      type: f.type && f.type !== "__custom__" ? f.type : "",
-      status: f.status,
-      q: f.q,
-    });
+    const res = await api.getCatalog({});
     store.state.catalog = res;
     store.emit("catalog");
   } catch (err) {
@@ -137,6 +167,8 @@ async function refreshCustomAssets() {
 async function refreshAssetCategories() {
   try {
     store.state.assetCategories = await api.getAssetCategories(store.state.storyId || "");
+    const charsRes = await api.listCharacters(store.state.storyId || "");
+    store.state.assetCharacters = charsRes.characters || charsRes.items || [];
     store.emit("assets");
   } catch (err) {
     toast(`读取素材分类失败：${err.message}`, "error");
@@ -168,8 +200,20 @@ async function refreshAssets() {
       pageSize: f.pageSize,
       storyId: store.state.storyId || "",
     };
-    const res = await api.queryAssets(params);
-    store.state.assetQueryResult = res;
+    store.state.assetQueryResult = await api.queryAssets(params);
+    if (store.state.officialStatus?.synced && f.type !== "__favorites__") {
+      try {
+        const offRes = await api.queryOfficialAssets({
+          type: f.type || "",
+          character: f.character || "",
+          q: f.q || "",
+          page: f.page,
+          pageSize: f.pageSize,
+          storyId: store.state.storyId || "",
+        });
+        store.state.officialAssetsResult = offRes;
+      } catch {}
+    }
     store.emit("assets");
   } catch (err) {
     toast(`检索素材失败：${err.message}`, "error");
@@ -180,9 +224,7 @@ async function refreshFavorites() {
   try {
     store.state.favorites = await api.getFavorites(store.state.storyId || "");
     store.emit("favorites");
-  } catch (err) {
-    toast(`读取收藏失败：${err.message}`, "error");
-  }
+  } catch {}
 }
 
 async function toggleFavorite(assetId) {
@@ -207,17 +249,13 @@ async function refreshRecent() {
   try {
     store.state.recent = await api.getRecent();
     store.emit("recent");
-  } catch (err) {
-    toast(`读取最近记录失败：${err.message}`, "error");
-  }
+  } catch {}
 }
 
 async function recordRecentAsset(kind, item) {
   try {
     store.state.recent = await api.recordRecent(kind, item);
-  } catch {
-    // Non-blocking telemetry
-  }
+  } catch {}
 }
 
 async function loadCharacterDetail(characterId) {
@@ -231,26 +269,278 @@ async function loadCharacterDetail(characterId) {
 
 async function refreshPreviewStatus() {
   try {
-    store.state.previewBridge = await api.getPreviewStatus();
+    const st = await api.getPreviewStatus();
+    store.state.previewBridge = st;
     store.emit("bridgeStatus");
+    return st;
   } catch {
-    store.state.previewBridge = { online: false, reason: "无法查询桥接状态" };
+    store.state.previewBridge = { online: false, state: "offline", stageCapable: false, reason: "无法查询桥接状态" };
     store.emit("bridgeStatus");
+    return store.state.previewBridge;
   }
 }
 
-async function imagePreview(assetId, options = {}) {
-  return api.requestImagePreview(assetId, store.state.storyId || "", options);
+let officialPollTimer = null;
+let passiveBridgeTimer = null;
+
+async function refreshModStatus() {
+  try {
+    const ms = await api.getModStatus();
+    store.state.modStatus = ms;
+    store.emit("modStatus");
+    return ms;
+  } catch {
+    return store.state.modStatus;
+  }
 }
 
-async function audioPreview(action, payload = {}) {
-  return api.requestAudioPreview(action, payload);
+async function toggleModEnabled(enabled) {
+  try {
+    const res = await api.setModEnabled(enabled);
+    store.state.modStatus = res;
+    store.emit("modStatus");
+    toast(res.message || (enabled ? "已启用 MOD" : "已禁用 MOD"), res.ok ? "ok" : "error");
+    return res;
+  } catch (err) {
+    toast(`切换 MOD 状态失败：${err.message}`, "error");
+    await refreshModStatus();
+    return { ok: false, error: err.message };
+  }
+}
+
+function stopPassiveBridgeWatcher() {
+  if (passiveBridgeTimer) {
+    clearInterval(passiveBridgeTimer);
+    passiveBridgeTimer = null;
+  }
+}
+
+function startPassiveBridgeWatcher() {
+  if (passiveBridgeTimer) return;
+  passiveBridgeTimer = setInterval(async () => {
+    if (store.state.uiPrefs?.bridgeEnabled === false) return;
+    const prevOnline = Boolean(store.state.previewBridge?.online);
+    const prevMode = store.state.previewBridge?.mode || "";
+    const prevGameRun = Boolean(store.state.previewBridge?.gameRunning);
+    try {
+      const st = await api.getPreviewStatus();
+      const nowOnline = Boolean(st?.online);
+      const nowMode = st?.mode || "";
+      const nowGameRun = Boolean(st?.gameRunning);
+      const changed = (nowOnline !== prevOnline) || (nowMode !== prevMode) || (nowGameRun !== prevGameRun);
+      store.state.previewBridge = {
+        ...store.state.previewBridge,
+        ...st,
+        reason: nowOnline ? "" : (st?.reason || ""),
+        state: nowOnline ? "online" : (store.state.previewBridge?.state === "starting" ? "starting" : (nowGameRun ? "game_running_no_bridge" : (store.state.uiPrefs?.bridgeAutoLaunch === false ? "waiting_game" : "offline"))),
+      };
+      if (store.state.modStatus && store.state.modStatus.gameRunning !== nowGameRun) {
+        store.state.modStatus = { ...store.state.modStatus, gameRunning: nowGameRun };
+        store.emit("modStatus");
+      }
+      if (changed) {
+        store.emit("bridgeStatus");
+        if (!prevOnline && nowOnline) {
+          toast(
+            nowMode === "embedded"
+              ? "已自动连接到后台运行中的《千恋＊万花》"
+              : "正版《千恋＊万花》实机渲染引擎已就绪",
+            "ok"
+          );
+          if (!store.state.officialStatus?.synced) {
+            await syncOfficialCatalogAndRefresh(true);
+          } else {
+            await refreshAssets();
+          }
+        }
+      }
+    } catch {}
+  }, 3000);
+}
+
+async function setBridgeEnabled(enabled) {
+  const on = Boolean(enabled);
+  store.setUiPrefs({ bridgeEnabled: on });
+  if (!on) {
+    if (officialPollTimer) { clearInterval(officialPollTimer); officialPollTimer = null; }
+    stopPassiveBridgeWatcher();
+    try {
+      if (store.state.previewBridge?.online) {
+        await api.shutdownPreviewBridge();
+      }
+    } catch {}
+    store.state.previewBridge = {
+      ...store.state.previewBridge,
+      online: false,
+      state: "disabled",
+      mode: "",
+      stageCapable: false,
+      reason: "已在设置中关闭实机渲染桥接（当前使用模拟预览）。",
+    };
+    store.emit("bridgeStatus");
+    toast("已关闭实机渲染桥接（后台运行中的游戏不会被关闭）", "info");
+    return;
+  }
+  startPassiveBridgeWatcher();
+  await connectOrEnsureBridge(store.state.uiPrefs?.bridgeAutoLaunch !== false);
+}
+
+function setBridgeAutoLaunch(enabled) {
+  store.setUiPrefs({ bridgeAutoLaunch: Boolean(enabled) });
+  toast(enabled ? "已开启未运行时自动拉起后台渲染引擎" : "已关闭自动拉起（仅在游戏已在后台运行时自动连接）", "info");
+}
+
+async function connectOrEnsureBridge(allowLaunch = true) {
+  if (store.state.uiPrefs?.bridgeEnabled === false) return { ok: false, state: "disabled" };
+  try {
+    const ens = await api.ensurePreviewBridge(allowLaunch);
+    store.state.previewBridge = {
+      ...store.state.previewBridge,
+      ...ens,
+      reason: ens.online ? "" : (ens.reason || ""),
+      state: ens.state || (ens.online ? "online" : "offline"),
+      online: Boolean(ens.online),
+    };
+    store.emit("bridgeStatus");
+    if (ens.online) {
+      toast(
+        ens.mode === "embedded"
+          ? "已自动连接到后台运行中的《千恋＊万花》"
+          : "正版《千恋＊万花》实机渲染引擎已就绪",
+        "ok"
+      );
+      if (!store.state.officialStatus?.synced) {
+        await syncOfficialCatalogAndRefresh(false);
+      }
+    } else if (ens.state === "starting") {
+      toast("检测到正版《千恋＊万花》，正在自动启动后台实机渲染引擎...", "info");
+      pollBridgeUntilOnline();
+    } else if (ens.state === "game_running_no_bridge") {
+      toast(ens.reason || "后台游戏未加载 MOD 桥接", "warn");
+    } else if (ens.state === "waiting_game") {
+      toast("已开启被动连接：在后台运行游戏后将自动接入", "info");
+    }
+    return ens;
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
+async function disconnectBridgeNow() {
+  if (officialPollTimer) { clearInterval(officialPollTimer); officialPollTimer = null; }
+  try {
+    const res = await api.shutdownPreviewBridge();
+    store.state.previewBridge = {
+      ...store.state.previewBridge,
+      online: false,
+      state: "offline",
+      mode: "",
+      stageCapable: false,
+      reason: res?.detached ? "已从后台运行中的游戏断开（游戏保持运行）。" : "后台渲染引擎已停止。",
+    };
+    store.emit("bridgeStatus");
+    toast(res?.detached ? "已断开桥接（运行中的游戏未被关闭）" : "已停止后台渲染引擎", "info");
+  } catch (err) {
+    toast(`断开失败：${err.message}`, "error");
+  }
+}
+
+async function syncOfficialCatalogAndRefresh(silent = false) {
+  try {
+    const res = await api.syncOfficialAssets();
+    if (res?.ok) {
+      store.state.officialStatus = {
+        ...store.state.officialStatus,
+        synced: true,
+        syncedAt: res.syncedAt || "",
+        verifiedPathCount: res.verifiedPathCount || 0,
+        characterCount: res.characterCount || 0,
+      };
+      store.state.officialCharacters = res.characters || [];
+      await refreshAssets();
+      store.emit("officialStatus");
+      if (!silent) {
+        toast(`已自动引入正版《千恋＊万花》官方素材：${res.verifiedPathCount} 项路径、${res.characterCount} 名角色`, "ok");
+      }
+    }
+  } catch {}
+}
+
+function pollBridgeUntilOnline() {
+  if (officialPollTimer) clearInterval(officialPollTimer);
+  let tries = 0;
+  officialPollTimer = setInterval(async () => {
+    tries += 1;
+    if (tries > 40 || store.state.uiPrefs?.bridgeEnabled === false) {
+      clearInterval(officialPollTimer);
+      officialPollTimer = null;
+      return;
+    }
+    const st = await refreshPreviewStatus();
+    if (st?.online) {
+      clearInterval(officialPollTimer);
+      officialPollTimer = null;
+      toast("正版《千恋＊万花》实机渲染引擎已自动就绪", "ok");
+      await syncOfficialCatalogAndRefresh(false);
+    }
+  }, 1500);
+}
+
+async function initOfficialIntegration() {
+  try {
+    const off = await api.getOfficialStatus();
+    store.state.officialStatus = off;
+    if (off?.mod) {
+      store.state.modStatus = off.mod;
+      store.emit("modStatus");
+    } else {
+      await refreshModStatus();
+    }
+    if (off?.bridge) {
+      store.state.previewBridge = {
+        ...store.state.previewBridge,
+        ...off.bridge,
+      };
+    }
+    if (off?.synced) {
+      const chRes = await api.listOfficialCharacters();
+      if (chRes?.ok) store.state.officialCharacters = chRes.characters || [];
+    }
+    store.emit("officialStatus");
+
+    const bridgeAllowed = store.state.uiPrefs?.bridgeEnabled !== false;
+    if (!bridgeAllowed) {
+      store.state.previewBridge = {
+        ...store.state.previewBridge,
+        online: false,
+        state: "disabled",
+        reason: "已在设置中关闭实机渲染桥接。",
+      };
+      store.emit("bridgeStatus");
+      return;
+    }
+
+    startPassiveBridgeWatcher();
+
+    if (off?.install?.verified && off?.install?.cfuExists) {
+      if (off?.bridge?.online) {
+        if (!off?.synced) {
+          await syncOfficialCatalogAndRefresh(false);
+        }
+      } else {
+        const allowLaunch = store.state.uiPrefs?.bridgeAutoLaunch !== false;
+        await connectOrEnsureBridge(allowLaunch);
+      }
+    }
+  } catch {
+    // Non-fatal fallback to simulation mode
+  }
 }
 
 function bindAssetInteractive(asset) {
   const idx = store.state.selectedIndex;
   if (idx === null || idx === undefined || !store.getSelectedNode()) {
-    toast("请先在中央画布选中一个目标节点，或直接将素材拖入画布", "warn");
+    toast("请先选中一个目标剧本块", "warn");
     return;
   }
   const res = store.bindAssetToNode(idx, asset);
@@ -269,22 +559,10 @@ function bindAssetInteractive(asset) {
 function showNewStoryModal() {
   openModal(`
     <h3 class="modal-title">新建自定义剧情项目</h3>
-    <div class="form-row">
-      <label>剧情 ID（英文/数字/下划线/短横线）</label>
-      <input id="new-id" type="text" placeholder="my_story_01" />
-    </div>
-    <div class="form-row">
-      <label>剧情标题</label>
-      <input id="new-title" type="text" placeholder="我的原创故事" />
-    </div>
-    <div class="form-row">
-      <label>作者（可选）</label>
-      <input id="new-author" type="text" placeholder="Author" />
-    </div>
-    <div class="form-row">
-      <label>简介（可选）</label>
-      <textarea id="new-desc" placeholder="故事简介..."></textarea>
-    </div>
+    <div class="form-row"><label>剧情 ID（英文/数字/下划线/短横线）</label><input id="new-id" type="text" placeholder="my_story_01" /></div>
+    <div class="form-row"><label>剧情标题</label><input id="new-title" type="text" placeholder="我的原创故事" /></div>
+    <div class="form-row"><label>作者（可选）</label><input id="new-author" type="text" placeholder="Author" /></div>
+    <div class="form-row"><label>简介（可选）</label><textarea id="new-desc" placeholder="故事简介..."></textarea></div>
     <div class="modal-footer">
       <button id="modal-cancel" class="btn">取消</button>
       <button id="modal-create" class="btn btn-primary">创建</button>
@@ -315,14 +593,8 @@ function showDuplicateStoryModal() {
     <p style="font-size:12px;color:var(--text-muted);margin:0 0 10px 0;">
       将当前剧情 <code>${esc(srcId)}</code> 及其布局完整克隆为新项目，避免直接修改正式剧情。
     </p>
-    <div class="form-row">
-      <label>新剧情 ID</label>
-      <input id="dup-id" type="text" value="${esc(srcId)}_copy" />
-    </div>
-    <div class="form-row">
-      <label>新剧情标题</label>
-      <input id="dup-title" type="text" value="${esc(store.state.story?.title || srcId)}（副本）" />
-    </div>
+    <div class="form-row"><label>新剧情 ID</label><input id="dup-id" type="text" value="${esc(srcId)}_copy" /></div>
+    <div class="form-row"><label>新剧情标题</label><input id="dup-title" type="text" value="${esc(store.state.story?.title || srcId)}（副本）" /></div>
     <div class="modal-footer">
       <button id="modal-cancel" class="btn">取消</button>
       <button id="modal-dup-ok" class="btn btn-primary">创建副本并打开</button>
@@ -349,24 +621,19 @@ function showDeleteImpactModal(indices, refs) {
   const otherLabels = labels.filter((l) => !idxSet.has(l.index));
   const refRows = refs.map((r) => `
     <div>
-      ${r.srcIdx >= 0 ? `节点 #${r.srcIdx} (${esc(r.kind)})` : "顶层入口"}
+      ${r.srcIdx >= 0 ? `块 #${r.srcIdx + 1} (${esc(r.kind)})` : "顶层入口"}
       <code>${esc(r.field)}</code> → <strong>*${esc(r.targetLabel)}</strong>
     </div>
   `).join("");
-  const retargetOpts = otherLabels.map((l) => `<option value="${esc(l.label)}">*${esc(l.label)} (#${l.index})</option>`).join("");
+  const retargetOpts = otherLabels.map((l) => `<option value="${esc(l.label)}">*${esc(l.label)} (#${l.index + 1})</option>`).join("");
 
   openModal(`
     <h3 class="modal-title">⚠ 删除影响确认（存在 ${refs.length} 处引用）</h3>
     <p style="font-size:12px;color:var(--text-muted);line-height:1.45;margin:0 0 6px 0;">
-      选中的节点定义了被以下分支引用的标签。为避免静默留下失效跳转目标，请选择处理方式：
+      选中的节点定义了被以下分支引用的标签。请选择处理方式：
     </p>
     <div class="ref-list">${refRows}</div>
-    ${otherLabels.length > 0 ? `
-      <div class="form-row">
-        <label>重定向目标标签（可选）</label>
-        <select id="retarget-label-select">${retargetOpts}</select>
-      </div>
-    ` : ""}
+    ${otherLabels.length > 0 ? `<div class="form-row"><label>重定向目标标签（可选）</label><select id="retarget-label-select">${retargetOpts}</select></div>` : ""}
     <div class="modal-footer">
       <button id="modal-cancel" class="btn">取消</button>
       <button id="modal-clear-del" class="btn btn-danger">清空引用并删除</button>
@@ -395,15 +662,13 @@ function showGameTestModal() {
       编辑器与 Steam 游戏共享同一份 <code>SenrenBankaCustomMod/stories/${esc(sid)}/story.json</code>（UTF-8 BOM），
       不会修改原版 EXE / DLL / XP3。保存后按以下步骤实机验证：
     </p>
-    <div class="code-block">1. 点击工具栏「保存 (Ctrl+S)」并确认 0 错误
+    <div class="code-block">1. 点击顶栏「保存 (Ctrl+S)」并确认 0 错误
 2. 确保已启用 MOD：
    .\\enable_mod.ps1
 3. 通过 Steam 启动游戏：
    Start-Process "steam://rungameid/1144400"
 4. 在标题界面按 F9 或点击「自定义模式 (F9)」</div>
-    <div class="modal-footer">
-      <button id="modal-ok" class="btn btn-primary">知道了</button>
-    </div>
+    <div class="modal-footer"><button id="modal-ok" class="btn btn-primary">知道了</button></div>
   `);
   modalDialog.querySelector("#modal-ok").addEventListener("click", closeModal);
 }
@@ -418,7 +683,7 @@ function exportStoryJson() {
     a.download = `${store.state.storyId || "story"}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
-    toast("已导出带 UTF-8 BOM 的纯运行时 story.json（零编辑器污染字段）", "ok");
+    toast("已导出带 UTF-8 BOM 的纯运行时 story.json", "ok");
   } catch (err) {
     toast(`导出失败：${err.message}`, "error");
   }
@@ -426,9 +691,7 @@ function exportStoryJson() {
 
 function duplicateSelected() {
   const created = store.duplicateSelected();
-  if (created.length > 0) {
-    toast(`已复制 ${created.length} 个节点（已生成独立 ID 并偏移坐标）`, "ok");
-  }
+  if (created.length > 0) toast(`已复制 ${created.length} 个节点`, "ok");
 }
 
 function requestDeleteSelection() {
@@ -443,13 +706,8 @@ function requestDeleteSelection() {
   if (res.ok) toast(`已删除 ${res.deletedCount} 个节点`, "ok");
 }
 
-function undo() {
-  if (store.undo()) toast("已撤销", "info");
-}
-
-function redo() {
-  if (store.redo()) toast("已重做", "info");
-}
+function undo() { if (store.undo()) toast("已撤销", "info"); }
+function redo() { if (store.redo()) toast("已重做", "info"); }
 
 importInput.addEventListener("change", async () => {
   const file = importInput.files?.[0];
@@ -457,14 +715,17 @@ importInput.addEventListener("change", async () => {
   if (!file) return;
   try {
     const raw = (await file.text()).replace(/^\uFEFF/, "");
-    const parsed = JSON.parse(raw);
-    store.applyFullStoryJson(parsed);
+    store.applyFullStoryJson(JSON.parse(raw));
     await runValidate();
-    toast(`已导入 ${file.name}（尚未写入磁盘，请检查后保存）`, "warn");
+    toast(`已导入 ${file.name}（尚未写入磁盘）`, "warn");
   } catch (err) {
     toast(`导入失败：${err.message}`, "error");
   }
 });
+
+let assetsWs = null;
+let debugWs = null;
+let palette = null;
 
 const actions = {
   toast,
@@ -482,10 +743,24 @@ const actions = {
   recordRecentAsset,
   loadCharacterDetail,
   refreshPreviewStatus,
-  imagePreview,
-  audioPreview,
+  refreshModStatus,
+  toggleModEnabled,
+  setBridgeEnabled,
+  setBridgeAutoLaunch,
+  connectBridgeNow: (allowLaunch = false) => connectOrEnsureBridge(allowLaunch),
+  disconnectBridgeNow,
+  syncOfficialAssets: () => syncOfficialCatalogAndRefresh(false),
+  ensurePreviewBridge: async (allowLaunch = true) => connectOrEnsureBridge(allowLaunch),
+  imagePreview: (assetId, options = {}, officialVerified = false) =>
+    api.requestImagePreview(assetId, store.state.storyId || "", options, officialVerified),
+  audioPreview: (action, payload = {}) => api.requestAudioPreview(action, payload),
   bindAssetInteractive,
-  openPreview: (startIdx = null) => previewDebugger?.open(startIdx),
+  openAssetStudio: (presetType = "") => {
+    const map = { character_stand: "characters", background: "scenes", cg: "cg", bgm: "bgm", se: "se", voice: "voice", __custom__: "custom", __favorites__: "favorites", __recent__: "recent" };
+    assetsWs?.openSubView(map[presetType] || "overview");
+  },
+  openPreview: (startIdx = null) => debugWs?.open(startIdx),
+  openCommandPalette: () => palette?.open(),
   showNewStoryModal,
   showDuplicateStoryModal,
   showDeleteImpactModal,
@@ -497,30 +772,17 @@ const actions = {
   redo,
   triggerImport: () => importInput.click(),
   async copyText(txt) {
-    try {
-      await navigator.clipboard.writeText(txt);
-      toast(`已复制：${txt}`, "ok");
-    } catch {
-      toast(`路径：${txt}`, "info");
-    }
+    try { await navigator.clipboard.writeText(txt); toast(`已复制：${txt}`, "ok"); }
+    catch { toast(`路径：${txt}`, "info"); }
   },
   applyAssetToNode(path, source) {
     const node = store.getSelectedNode();
-    if (!node) {
-      toast("请先在中央画布选中一个节点", "warn");
-      return;
-    }
+    if (!node) { toast("请先选中一个节点", "warn"); return; }
     if (node.type === "say") {
-      store.updateNode(store.state.selectedIndex, (n) => {
-        n.voice = path;
-        n.voiceSource = source;
-      }, "assetApplied", null, "填入语音素材");
+      store.updateNode(store.state.selectedIndex, (n) => { n.voice = path; n.voiceSource = source; }, "assetApplied", null, "填入语音素材");
       toast(`已填入 say.voice：${path}`, "ok");
     } else if (["background", "audio", "sound", "voice", "transition", "character"].includes(node.type)) {
-      store.updateNode(store.state.selectedIndex, (n) => {
-        n.src = path;
-        n.source = source;
-      }, "assetApplied", null, "填入素材路径");
+      store.updateNode(store.state.selectedIndex, (n) => { n.src = path; n.source = source; }, "assetApplied", null, "填入素材路径");
       toast(`已填入 ${node.type}.src：${path}`, "ok");
     } else {
       toast(`节点类型 ${node.type} 不接受素材路径`, "warn");
@@ -528,34 +790,22 @@ const actions = {
   },
 };
 
-// Keyboard shortcuts (Ctrl+S, Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z, Ctrl+D, Delete)
+// Global keyboard shortcuts
 window.addEventListener("keydown", (e) => {
   const tag = document.activeElement?.tagName || "";
   const inText = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
   const mod = e.ctrlKey || e.metaKey;
   const k = e.key.toLowerCase();
 
-  if (mod && k === "s") {
-    e.preventDefault();
-    saveCurrent();
-    return;
+  if (mod && k === "s") { e.preventDefault(); saveCurrent(); return; }
+  if (mod && k === "k") { e.preventDefault(); palette?.open(); return; }
+  if (e.key === "F5") { e.preventDefault(); debugWs?.open(null); return; }
+  if (!inText && mod && k === "z" && !e.shiftKey) { e.preventDefault(); undo(); return; }
+  if (!inText && ((mod && k === "y") || (mod && e.shiftKey && k === "z"))) { e.preventDefault(); redo(); return; }
+  if (!inText && mod && k === "d" && store.state.activeModule === "map" && store.state.mapSubView === "blueprint") {
+    e.preventDefault(); duplicateSelected(); return;
   }
-  if (!inText && mod && k === "z" && !e.shiftKey) {
-    e.preventDefault();
-    undo();
-    return;
-  }
-  if (!inText && ((mod && k === "y") || (mod && e.shiftKey && k === "z"))) {
-    e.preventDefault();
-    redo();
-    return;
-  }
-  if (!inText && mod && k === "d") {
-    e.preventDefault();
-    duplicateSelected();
-    return;
-  }
-  if (!inText && (e.key === "Delete" || e.key === "Backspace")) {
+  if (!inText && (e.key === "Delete" || e.key === "Backspace") && store.state.activeModule === "map" && store.state.mapSubView === "blueprint") {
     if (store.state.selectedEdge && store.state.selectedEdge.kind === "branch") {
       e.preventDefault();
       const res = store.disconnectSelectedEdge();
@@ -567,36 +817,30 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
-// Mount 5 regions
-mountToolbar(document.getElementById("toolbar"), store, actions);
-mountAssetBrowser(
-  document.getElementById("asset-browser-body"),
-  document.getElementById("asset-count-badge"),
+// Mount Workbench Shell
+applyUiPrefs();
+mountTopNav(document.getElementById("top-nav"), document.getElementById("status-bar"), store, actions);
+const drawer = mountInspectorDrawer(
+  document.getElementById("right-dock-drawer"),
+  document.getElementById("right-dock-rail"),
+  document.getElementById("right-drawer-resizer"),
   store,
   actions
 );
-mountNodeWorkspace(
-  document.getElementById("canvas-toolbar"),
-  document.getElementById("canvas-viewport"),
-  document.getElementById("canvas-stage"),
-  store,
-  actions
-);
-mountPropertyPanel(
-  document.getElementById("property-panel-body"),
-  document.getElementById("prop-node-badge"),
-  store,
-  actions
-);
-mountDiagnosticsPanel(
-  document.getElementById("diag-tabs"),
-  document.getElementById("diag-body"),
-  store,
-  actions
-);
-const previewDebugger = mountPreviewDebugger(store, actions);
+mountScriptWorkspace(viewEls.script, store, actions, (el) => drawer.renderInspectorInto(el));
+assetsWs = mountAssetsWorkspace(viewEls.assets, store, actions);
+mountNarrativeMap(viewEls.map, store, actions);
+debugWs = mountDebugWorkspace(viewEls.debug, store, actions);
+mountSettingsWorkspace(viewEls.settings, store, actions);
+palette = mountCommandPalette(store, actions);
 
-// Initial load
+store.subscribe((_s, reason) => {
+  if (reason === "moduleChange") syncActiveView();
+  if (reason === "uiPrefs") applyUiPrefs();
+});
+syncActiveView();
+
+// Initial data load
 (async () => {
   try {
     await refreshCatalog();
@@ -611,6 +855,7 @@ const previewDebugger = mountPreviewDebugger(store, actions);
       const preferred = store.state.stories.find((s) => s.id === "demo") || store.state.stories[0];
       await openStory(preferred.id);
     }
+    await initOfficialIntegration();
   } catch (err) {
     toast(`初始化失败：${err.message}`, "error");
   }

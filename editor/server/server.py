@@ -37,14 +37,30 @@ from editor.server.asset_api import (
     remove_favorite,
     resolve_custom_asset_file,
 )
+from editor.server.official_assets import (
+    get_mod_status,
+    get_official_character_detail,
+    get_verified_path_set,
+    list_official_characters,
+    load_official_cache,
+    query_official_assets,
+    set_mod_enabled,
+    sync_official_assets,
+    verify_official_game_installation,
+)
 from editor.server.preview_bridge import (
     PreviewBlockedError,
     cleanup_ipc_dir,
     cleanup_stale_ipc_dirs,
+    ensure_bridge_running,
+    ensure_ipc_dir,
+    get_boot_state,
     get_bridge_status,
     get_frame_bytes,
     request_audio_preview,
     request_image_preview,
+    request_scan_official_assets,
+    request_stage_preview,
     shutdown_bridge,
 )
 from editor.server.steam_test_runner import get_last_report, run_steam_live_test
@@ -220,6 +236,53 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, get_bridge_status())
                 return
 
+            if path == "/api/mod/status":
+                self._send_json(HTTPStatus.OK, get_mod_status())
+                return
+
+            if path == "/api/official/status":
+                install = verify_official_game_installation()
+                cache = load_official_cache()
+                boot = get_boot_state()
+                self._send_json(HTTPStatus.OK, {
+                    "install": install,
+                    "bridge": boot,
+                    "mod": get_mod_status(),
+                    "synced": bool(cache),
+                    "syncedAt": cache.get("syncedAt", "") if cache else "",
+                    "verifiedPathCount": cache.get("verifiedPathCount", 0) if cache else 0,
+                    "characterCount": cache.get("characterCount", 0) if cache else 0,
+                })
+                return
+
+            if path == "/api/official/assets":
+                res = query_official_assets(
+                    asset_type=qs.get("type", [None])[0],
+                    character=qs.get("character", [None])[0],
+                    favorite=qs.get("favorite", [None])[0],
+                    story_id=qs.get("storyId", [""])[0],
+                    q=qs.get("q", [None])[0],
+                    page=int(qs.get("page", ["1"])[0] or 1),
+                    page_size=int(qs.get("pageSize", ["40"])[0] or 40),
+                )
+                self._send_json(HTTPStatus.OK, res)
+                return
+
+            if path == "/api/official/characters":
+                self._send_json(HTTPStatus.OK, list_official_characters())
+                return
+
+            if path.startswith("/api/official/characters/"):
+                cid = path[len("/api/official/characters/"):]
+                if ".." in cid or "/" in cid or not cid:
+                    raise SecurityError("Invalid characterId")
+                detail = get_official_character_detail(cid)
+                if detail is None:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Official character not found: {cid}"})
+                else:
+                    self._send_json(HTTPStatus.OK, detail)
+                return
+
             if path == "/api/preview/steam/last-report":
                 self._send_json(HTTPStatus.OK, {"report": get_last_report()})
                 return
@@ -338,7 +401,13 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
                 if "/" in sid or not sid:
                     raise SecurityError("Invalid storyId")
                 story_payload = body.get("story", body) if isinstance(body, dict) else body
-                report = validate_story(story_payload, get_catalog_path_index())
+                bridge_on = bool(get_bridge_status().get("online"))
+                report = validate_story(
+                    story_payload,
+                    get_catalog_path_index(),
+                    unlock_all_original=bridge_on,
+                    verified_paths=get_verified_path_set(),
+                )
                 self._send_json(HTTPStatus.OK, report)
                 return
 
@@ -362,17 +431,45 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, res)
                 return
 
+            if path == "/api/mod/toggle":
+                if not isinstance(body, dict) or "enabled" not in body:
+                    raise ValueError("JSON body must contain boolean 'enabled'")
+                res = set_mod_enabled(bool(body.get("enabled")))
+                self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_REQUEST, res)
+                return
+
+            if path == "/api/assets/preview/ensure":
+                allow_launch = True if not isinstance(body, dict) else bool(body.get("allowLaunch", True))
+                self._send_json(HTTPStatus.OK, ensure_bridge_running(allow_launch=allow_launch))
+                return
+
+            if path == "/api/official/sync":
+                self._send_json(HTTPStatus.OK, sync_official_assets(request_scan_official_assets))
+                return
+
+            if path == "/api/preview/stage":
+                if not isinstance(body, dict):
+                    raise ValueError("JSON body must be an object")
+                stage_obj = body.get("stage") if isinstance(body.get("stage"), dict) else body
+                self._send_json(HTTPStatus.OK, request_stage_preview(stage_obj))
+                return
+
             if path == "/api/assets/preview/image":
                 if not isinstance(body, dict):
                     raise ValueError("JSON body must be an object")
                 aid = str(body.get("assetId") or "")
                 story_id = str(body.get("storyId") or "")
+                off_ver = bool(body.get("officialVerified"))
                 asset = get_asset_by_id(aid, story_id=story_id)
                 if asset is None:
                     self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Asset not found: {aid}"})
                     return
                 try:
-                    res = request_image_preview(asset, body.get("options") if isinstance(body.get("options"), dict) else {})
+                    res = request_image_preview(
+                        asset,
+                        body.get("options") if isinstance(body.get("options"), dict) else {},
+                        official_verified=off_ver,
+                    )
                 except PreviewBlockedError as pe:
                     self._send_json(422, {"ok": False, "code": pe.code, "error": str(pe), "verificationStatus": "metadata_only"})
                     return
@@ -408,7 +505,7 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
                     self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Asset not found: {aid}"})
                     return
                 try:
-                    res = request_audio_preview(act, asset, body)
+                    res = request_audio_preview(act, asset, body, official_verified=bool(body.get("officialVerified")))
                 except PreviewBlockedError as pe:
                     self._send_json(422, {"ok": False, "code": pe.code, "error": str(pe), "verificationStatus": "metadata_only"})
                     return
@@ -526,6 +623,7 @@ def main() -> None:
     cleaned = cleanup_stale_ipc_dirs()
     if cleaned:
         print(f"[IPC] Cleaned {cleaned} stale preview IPC dir(s).")
+    ensure_ipc_dir()
 
     srv = create_server(args.host, args.port)
     print(f"SenrenBanka Story Editor v{EDITOR_VERSION} running at http://{args.host}:{srv.server_address[1]}/")

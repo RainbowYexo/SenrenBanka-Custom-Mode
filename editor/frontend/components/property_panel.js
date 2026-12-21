@@ -41,7 +41,7 @@ function fieldTextarea(label, prop, value, placeholder = "") {
   return `
     <div class="form-row">
       <label>${esc(label)}</label>
-      <textarea data-prop="${esc(prop)}" placeholder="${esc(placeholder)}">${esc(value ?? "")}</textarea>
+      <textarea data-prop="${esc(prop)}" rows="4" placeholder="${esc(placeholder)}">${esc(value ?? "")}</textarea>
     </div>
   `;
 }
@@ -562,12 +562,12 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
       actions.openAssetStudio?.(pickPresetForNode(n));
     });
 
-    // Standard property inputs
+    // Standard property inputs (IME-safe, never triggers panel re-render)
+    let isPropIme = false;
     bodyEl.querySelectorAll("[data-prop]").forEach((inp) => {
-      const evName = inp.tagName === "SELECT" || inp.dataset.bool === "1" ? "change" : "input";
-      inp.addEventListener(evName, () => {
-        const prop = inp.dataset.prop;
-        const isStruct = inp.dataset.bool === "1" && prop === "allowCancel";
+      const prop = inp.dataset.prop;
+      const isStruct = inp.dataset.bool === "1" && prop === "allowCancel";
+      const applyProp = () => {
         store.updateNode(idx, (n) => {
           if (inp.dataset.bool === "1") {
             n[prop] = inp.checked;
@@ -582,7 +582,20 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
             n[prop] = inp.value;
           }
         }, isStruct ? "structureChange" : "nodeEdit", `${idx}:${prop}`, `修改 ${prop}`);
-      });
+      };
+      if (inp.tagName === "SELECT" || inp.dataset.bool === "1") {
+        inp.addEventListener("change", applyProp);
+      } else {
+        inp.addEventListener("compositionstart", () => { isPropIme = true; });
+        inp.addEventListener("compositionend", () => {
+          isPropIme = false;
+          applyProp();
+        });
+        inp.addEventListener("input", () => {
+          if (isPropIme) return;
+          applyProp();
+        });
+      }
     });
 
     // Choice option fields
@@ -800,8 +813,8 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
     });
   }
 
-  // NEVER re-render on `nodeEdit` so active text inputs keep cursor focus!
-  store.subscribe((_s, reason) => {
+  // NEVER re-render on `nodeEdit` / `inlineEdit` so active text inputs keep cursor focus!
+  const unsubscribe = store.subscribe((_s, reason) => {
     if (
       reason === "selection" ||
       reason === "edgeSelection" ||
@@ -816,4 +829,10 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
     }
   });
   render();
+  return {
+    render,
+    dispose() {
+      unsubscribe();
+    },
+  };
 }

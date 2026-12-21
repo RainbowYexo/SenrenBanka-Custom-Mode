@@ -20,6 +20,10 @@ export function createPreviewBridge(store) {
       || null;
   }
 
+  function isBridgeLive() {
+    return Boolean(store.state.previewBridge?.online && store.state.uiPrefs?.bridgeEnabled !== false);
+  }
+
   return {
     get audioSyncEnabled() { return audioSyncEnabled; },
     setAudioSync(enabled) { audioSyncEnabled = Boolean(enabled); },
@@ -37,10 +41,10 @@ export function createPreviewBridge(store) {
       if (!entry) {
         return { ok: false, fallbackReason: `未索引原版路径: ${scene.src}` };
       }
-      if (entry.verificationStatus === "metadata_only") {
-        return { ok: false, fallbackReason: `仅索引 (metadata_only)，禁止预览` };
-      }
-      if (!store.state.previewBridge?.online) {
+      if (!isBridgeLive()) {
+        if (entry.verificationStatus === "metadata_only") {
+          return { ok: false, fallbackReason: `仅索引（桥接连接后自动解锁）` };
+        }
         return { ok: false, fallbackReason: `KiriKiriZ 预览桥接离线（模拟占位）` };
       }
       try {
@@ -48,7 +52,7 @@ export function createPreviewBridge(store) {
           diff: scene.diff || "",
           maxW: 1280,
           maxH: 720,
-        });
+        }, true);
         if (res?.ok) {
           const out = { ok: true, url: res.url, width: res.width, height: res.height };
           imageCache.set(key, out);
@@ -66,7 +70,8 @@ export function createPreviewBridge(store) {
         return { ok: true, url: `/api/assets/custom/file?path=${encodeURIComponent(charState.src)}`, isCustom: true };
       }
       const storyChar = store.state.story?.characters?.[charState.charId];
-      const standSpec = storyChar?.stand;
+      const offChar = (store.state.officialCharacters || []).find((c) => c.characterId === charState.charId);
+      const standSpec = storyChar?.stand || offChar?.standSpec;
       const dressVal = standSpec?.dresses?.[charState.dress] || charState.dress || standSpec?.defaultDress || "";
       const faceVal = standSpec?.expressions?.[charState.expression] || charState.expression || standSpec?.defaultFace || "01";
       const key = `char:${charState.charId}:${dressVal}:${faceVal}`;
@@ -74,16 +79,16 @@ export function createPreviewBridge(store) {
 
       const entry = _findCharStandAsset(charState.charId);
       if (!entry) return { ok: false, fallbackReason: `未索引角色立绘: ${charState.charId}` };
-      if (entry.verificationStatus === "metadata_only") return { ok: false, fallbackReason: `立绘仅索引 (metadata_only)` };
-      if (!store.state.previewBridge?.online) return { ok: false, fallbackReason: `桥接离线` };
-      if (!standSpec?.infoFile) return { ok: false, fallbackReason: `缺少 stand 合成配置` };
+      if (!isBridgeLive()) {
+        return { ok: false, fallbackReason: `桥接离线` };
+      }
 
       try {
         const res = await api.requestImagePreview(entry.assetId, store.state.storyId || "", {
           costume: dressVal,
           face: faceVal,
-          standSpec,
-        });
+          ...(standSpec ? { standSpec } : {}),
+        }, true);
         if (res?.ok) {
           const out = { ok: true, url: res.url, width: res.width, height: res.height, hasAlpha: res.hasAlpha };
           imageCache.set(key, out);
@@ -107,8 +112,8 @@ export function createPreviewBridge(store) {
       }
       if (bgmState?.state === "playing" && bgmState.src) {
         const entry = _findCatalogByPath(bgmState.src);
-        if (entry && entry.verificationStatus !== "metadata_only") {
-          try { await api.requestAudioPreview("play", { assetId: entry.assetId, volume: bgmState.volume ?? 65, loop: bgmState.loop }); } catch {}
+        if (entry) {
+          try { await api.requestAudioPreview("play", { assetId: entry.assetId, volume: bgmState.volume ?? 65, loop: bgmState.loop, officialVerified: true }); } catch {}
         }
       }
     },

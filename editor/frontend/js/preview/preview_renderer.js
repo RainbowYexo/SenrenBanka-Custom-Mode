@@ -1,4 +1,5 @@
-// 16:9 (1920x1080 proportional) Web Simulation Stage Renderer (Stage 5-4)
+// 16:9 (1920x1080 proportional) Real KiriKiriZ Live Stage Renderer + Honest Simulation Fallback
+import { api } from "../api.js";
 
 function esc(s) {
   return String(s ?? "")
@@ -14,11 +15,102 @@ function posPercent(pos) {
   return "50%";
 }
 
-export function createPreviewRenderer(stageEl, bridge, callbacks) {
+function buildStagePayload(state, storyCharacters = {}) {
+  const scene = state.currentScene || {};
+  const chars = Object.values(state.currentCharacterStates || {}).sort((a, b) => (a.z ?? 20) - (b.z ?? 20));
+  const chapterNum = Number(state.localVars?.chapter ?? state.globalVars?.chapter ?? 1) || 1;
+  return {
+    scene: {
+      source: scene.source || "original",
+      src: scene.src || "",
+      isCg: Boolean(scene.isCg),
+      diff: scene.diff || "",
+      fit: scene.fit || "cover",
+      color: scene.color || "0xFF141116",
+    },
+    characters: chars.map((c) => ({
+      charId: c.charId,
+      pos: c.pos || "center",
+      dress: c.dress || "default",
+      expression: c.expression || "normal",
+      scale: Number(c.scale ?? 1),
+      opacity: Number(c.opacity ?? 255),
+      z: Number(c.z ?? 20),
+      source: c.source || "original",
+      src: c.src || "",
+    })),
+    charactersMeta: storyCharacters || {},
+    dialogue: state.currentDialogue ? {
+      mode: state.currentDialogue.mode || "say",
+      charId: state.currentDialogue.charId || "",
+      speaker: state.currentDialogue.speaker || "",
+      text: state.currentDialogue.text || "",
+    } : null,
+    choices: state.currentChoices ? {
+      prompt: state.currentChoices.prompt || "",
+      options: (state.currentChoices.options || []).map((o) => ({
+        text: o.text || "",
+        lockedText: o.lockedText || "",
+        enabled: o.enabled !== false,
+      })),
+    } : null,
+    ending: state.endingInfo ? {
+      endingId: state.endingInfo.endingId || "",
+      title: state.endingInfo.title || "",
+    } : null,
+    chapterNum,
+    outW: 960,
+    outH: 540,
+  };
+}
+
+export function createPreviewRenderer(stageEl, bridge, callbacks, storeRef = null) {
   let lastRenderSeq = 0;
 
   async function render(state) {
     const seq = ++lastRenderSeq;
+    const bridgeSt = storeRef?.state?.previewBridge;
+    const bridgeAllowed = storeRef?.state?.uiPrefs?.bridgeEnabled !== false;
+    const canRealStage = Boolean(bridgeAllowed && bridgeSt?.online && bridgeSt?.stageCapable);
+    const realBadgeText = bridgeSt?.mode === "embedded" ? "● KiriKiriZ 实机渲染（运行中游戏）" : "● KiriKiriZ 实机渲染";
+
+    // 1. Prefer TRUE KiriKiriZ real-time stage render when background engine is online
+    if (canRealStage) {
+      const payload = buildStagePayload(state, storeRef?.state?.story?.characters || {});
+      try {
+        const res = await api.requestStagePreview(payload);
+        if (seq !== lastRenderSeq) return;
+        if (res?.ok && res.url) {
+          const ch = state.currentChoices;
+          const endInfo = state.endingInfo;
+          const hotChoices = ch ? `
+            <div class="pv-real-choice-hits">
+              ${ch.options.map((o, oi) => `
+                <button class="pv-real-choice-hit" data-pv-choice="${oi}" title="${esc(o.text)}" ${o.enabled ? "" : "disabled"}></button>
+              `).join("")}
+            </div>
+          ` : "";
+          stageEl.innerHTML = `
+            <div class="pv-stage-16x9 pv-is-real">
+              <img class="pv-real-frame" src="${esc(res.url)}" alt="KiriKiriZ 实机渲染" />
+              <div class="pv-real-badge">${esc(realBadgeText)}</div>
+              ${!ch && !endInfo && state.executionStatus === "waiting" ? `<div id="pv-real-dlg-hit" class="pv-real-dlg-hit" title="点击推进下一句"></div>` : ""}
+              ${hotChoices}
+              ${endInfo ? `<button id="pv-end-restart" class="btn btn-sm btn-primary pv-real-restart">重新开始</button>` : ""}
+            </div>
+          `;
+          stageEl.querySelectorAll("[data-pv-choice]").forEach((b) => {
+            b.addEventListener("click", () => callbacks.onSelectChoice?.(Number(b.dataset.pvChoice)));
+          });
+          stageEl.querySelector("#pv-real-dlg-hit")?.addEventListener("click", () => callbacks.onAdvance?.());
+          stageEl.querySelector("#pv-end-restart")?.addEventListener("click", () => callbacks.onRestart?.());
+          return;
+        }
+      } catch {
+        // Fall through honestly to simulation fallback
+      }
+    }
+
     const scene = state.currentScene || {};
     const chars = Object.values(state.currentCharacterStates || {}).sort((a, b) => (a.z ?? 20) - (b.z ?? 20));
     const dlg = state.currentDialogue;
@@ -133,9 +225,13 @@ export function createPreviewRenderer(stageEl, bridge, callbacks) {
       </div>
     ` : "";
 
+    const statusHint = bridgeSt?.state === "starting"
+      ? "正在自动连接正版《千恋＊万花》实机渲染引擎..."
+      : "Web 模拟预览（近似模拟，非 KiriKiriZ 实机渲染）";
+
     stageEl.innerHTML = `
       <div class="pv-stage-16x9 ${transClass}">
-        <div class="pv-sim-watermark">Web 模拟预览（近似模拟，非 KiriKiriZ 实机渲染）</div>
+        <div class="pv-sim-watermark ${bridgeSt?.state === "starting" ? "is-connecting" : ""}">${esc(statusHint)}</div>
         <div class="pv-scene-layer">${bgHtml}</div>
         <div class="pv-char-layer">${charsHtml}</div>
         ${chapterHtml}

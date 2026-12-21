@@ -92,6 +92,8 @@ def _check_asset_ref(
     errors: list[dict[str, Any]],
     warnings: list[dict[str, Any]],
     asset_refs: list[dict[str, Any]],
+    unlock_all_original: bool = False,
+    verified_paths: set[str] | None = None,
 ) -> None:
     if not isinstance(src, str) or not src.strip():
         return
@@ -119,10 +121,11 @@ def _check_asset_ref(
             ref_info["verificationStatus"] = "not_indexed"
         else:
             status = entry.get("verificationStatus", "metadata_only")
-            ref_info["verificationStatus"] = status
+            is_unlocked = bool(unlock_all_original) or (bool(verified_paths) and norm in verified_paths)
+            ref_info["verificationStatus"] = "official_verified" if is_unlocked and status == "metadata_only" else status
             ref_info["assetType"] = entry.get("assetType")
             ref_info["assetId"] = entry.get("assetId")
-            if status == "metadata_only":
+            if status == "metadata_only" and not is_unlocked:
                 warnings.append(
                     _diag("warning", "ASSET_METADATA_ONLY", f"素材仅索引未实机验证 (metadata_only): {src}", idx, nid, field)
                 )
@@ -132,6 +135,8 @@ def _check_asset_ref(
 def validate_story(
     story_data: Any,
     catalog_index: dict[str, dict[str, Any]] | None = None,
+    unlock_all_original: bool = False,
+    verified_paths: set[str] | None = None,
 ) -> dict[str, Any]:
     errors: list[dict[str, Any]] = []
     warnings: list[dict[str, Any]] = []
@@ -320,7 +325,7 @@ def validate_story(
             if isinstance(cid, str) and cid and characters and cid not in characters:
                 warnings.append(_diag("warning", "UNKNOWN_CHAR", f"charId '{cid}' 未在 characters 中定义", idx, nid, "charId"))
             if node.get("voice"):
-                _check_asset_ref(node.get("voice"), node.get("voiceSource", "original"), idx, nid, "voice", catalog_index, errors, warnings, asset_refs)
+                _check_asset_ref(node.get("voice"), node.get("voiceSource", "original"), idx, nid, "voice", catalog_index, errors, warnings, asset_refs, unlock_all_original, verified_paths)
             if idx + 1 < len(script):
                 edges[idx].append(idx + 1)
 
@@ -336,7 +341,7 @@ def validate_story(
             if not src and not color:
                 errors.append(_diag("error", "MISSING_BG_SRC", "background 指令需要 src 或 color", idx, nid, "src"))
             if src:
-                _check_asset_ref(src, node.get("source", "custom"), idx, nid, "src", catalog_index, errors, warnings, asset_refs)
+                _check_asset_ref(src, node.get("source", "custom"), idx, nid, "src", catalog_index, errors, warnings, asset_refs, unlock_all_original, verified_paths)
             if idx + 1 < len(script):
                 edges[idx].append(idx + 1)
 
@@ -349,7 +354,7 @@ def validate_story(
                 elif characters and cid not in characters:
                     warnings.append(_diag("warning", "UNKNOWN_CHAR", f"charId '{cid}' 未在 characters 中定义", idx, nid, "charId"))
                 if node.get("src") or node.get("image"):
-                    _check_asset_ref(node.get("src") or node.get("image"), node.get("source", "custom"), idx, nid, "src", catalog_index, errors, warnings, asset_refs)
+                    _check_asset_ref(node.get("src") or node.get("image"), node.get("source", "custom"), idx, nid, "src", catalog_index, errors, warnings, asset_refs, unlock_all_original, verified_paths)
             if idx + 1 < len(script):
                 edges[idx].append(idx + 1)
 
@@ -369,13 +374,13 @@ def validate_story(
                 if not isinstance(src, str) or not src.strip():
                     errors.append(_diag("error", "MISSING_AUDIO_SRC", f"{ntype} play 指令缺少 src", idx, nid, "src"))
                 else:
-                    _check_asset_ref(src, node.get("source", "original"), idx, nid, "src", catalog_index, errors, warnings, asset_refs)
+                    _check_asset_ref(src, node.get("source", "original"), idx, nid, "src", catalog_index, errors, warnings, asset_refs, unlock_all_original, verified_paths)
             if idx + 1 < len(script):
                 edges[idx].append(idx + 1)
 
         elif ntype == "transition":
             if node.get("src"):
-                _check_asset_ref(node.get("src"), node.get("source", "custom"), idx, nid, "src", catalog_index, errors, warnings, asset_refs)
+                _check_asset_ref(node.get("src"), node.get("source", "custom"), idx, nid, "src", catalog_index, errors, warnings, asset_refs, unlock_all_original, verified_paths)
             if idx + 1 < len(script):
                 edges[idx].append(idx + 1)
 
