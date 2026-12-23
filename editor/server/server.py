@@ -23,22 +23,30 @@ if __package__ in (None, ""):
 from editor.server import EDITOR_VERSION
 from editor.server.asset_api import (
     add_favorite,
+    delete_custom_asset,
+    delete_custom_character,
     get_asset_by_id,
     get_catalog,
     get_catalog_path_index,
     get_categories,
     get_character_detail,
+    get_custom_asset_spec,
     get_favorites,
     get_recent,
+    import_custom_assets,
     list_characters,
     list_custom_assets,
+    list_custom_characters,
     query_assets,
     record_recent,
     remove_favorite,
     resolve_custom_asset_file,
+    update_custom_asset_meta,
+    upsert_custom_character,
 )
 from editor.server.official_assets import (
     get_mod_status,
+    get_official_char_spec_map,
     get_official_character_detail,
     get_verified_path_set,
     list_official_characters,
@@ -61,7 +69,10 @@ from editor.server.preview_bridge import (
     request_image_preview,
     request_scan_official_assets,
     request_stage_preview,
+    request_thumbnails_batch,
     shutdown_bridge,
+    start_background_prewarm,
+    stop_background_prewarm,
 )
 from editor.server.steam_test_runner import get_last_report, run_steam_live_test
 from editor.server.config import (
@@ -71,6 +82,7 @@ from editor.server.config import (
     DEFAULT_PORT,
     FRONTEND_ROOT,
     MAX_BODY_BYTES,
+    MAX_CUSTOM_UPLOAD_BYTES,
     PREVIEW_IPC_DIR,
     PROJECT_ROOT,
     STORIES_ROOT,
@@ -123,18 +135,28 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
-    def _read_json_body(self) -> Any:
+    def _read_json_body(self, max_bytes: int = MAX_BODY_BYTES) -> Any:
         length_str = self.headers.get("Content-Length", "0")
         try:
             length = int(length_str)
         except ValueError:
             raise ValueError("Invalid Content-Length header")
-        if length < 0 or length > MAX_BODY_BYTES:
+        if length < 0 or length > max_bytes:
             raise ValueError(f"Request body too large or invalid: {length}")
         if length == 0:
             return {}
         raw = self.rfile.read(length)
         return json.loads(raw.decode("utf-8-sig"))
+
+    def _read_raw_body(self, max_bytes: int = MAX_CUSTOM_UPLOAD_BYTES) -> bytes:
+        length_str = self.headers.get("Content-Length", "0")
+        try:
+            length = int(length_str)
+        except ValueError:
+            raise ValueError("Invalid Content-Length header")
+        if length <= 0 or length > max_bytes:
+            raise ValueError(f"Upload body too large or empty: {length}")
+        return self.rfile.read(length)
 
     def _serve_static(self, req_path: str) -> None:
         rel = "index.html" if req_path in ("/", "") else req_path.lstrip("/")
@@ -297,13 +319,28 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(raw)))
-                self.send_header("Cache-Control", "no-store")
+                self.send_header("Cache-Control", "private, max-age=3600")
                 self.end_headers()
                 self.wfile.write(raw)
                 return
 
+            if path == "/api/assets/custom/spec":
+                self._send_json(HTTPStatus.OK, get_custom_asset_spec())
+                return
+
+            if path == "/api/assets/custom/characters":
+                self._send_json(HTTPStatus.OK, list_custom_characters())
+                return
+
             if path == "/api/assets/custom":
-                self._send_json(HTTPStatus.OK, list_custom_assets())
+                self._send_json(
+                    HTTPStatus.OK,
+                    list_custom_assets(
+                        category=qs.get("category", [None])[0],
+                        kind=qs.get("kind", [None])[0],
+                        q=qs.get("q", [None])[0],
+                    ),
+                )
                 return
 
             if path == "/api/assets/custom/file":
@@ -334,6 +371,8 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
                     order=qs.get("order", ["asc"])[0],
                     page=int(qs.get("page", ["1"])[0] or 1),
                     page_size=int(qs.get("pageSize", ["40"])[0] or 40),
+                    verified_paths=get_verified_path_set(),
+                    char_spec_map=get_official_char_spec_map(),
                 )
                 self._send_json(HTTPStatus.OK, res)
                 return
@@ -368,6 +407,41 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
         path = unquote(parsed.path)
 
         try:
+            if path == "/api/assets/custom/import":
+                qs = parse_qs(parsed.query)
+                ctype = str(self.headers.get("Content-Type") or "").lower()
+                if "application/octet-stream" in ctype:
+                    raw = self._read_raw_body(MAX_CUSTOM_UPLOAD_BYTES)
+                    res = import_custom_assets(
+                        category=qs.get("category", ["auto"])[0],
+                        files=[{
+                            "filename": qs.get("filename", [""])[0],
+                            "contentBytes": raw,
+                            "displayName": qs.get("displayName", [""])[0],
+                            "overwrite": qs.get("conflict", [""])[0].lower() == "overwrite",
+                        }],
+                        conflict_policy=qs.get("conflict", ["rename"])[0],
+                        auto_convert=qs.get("autoConvert", ["0"])[0] in ("1", "true", "yes"),
+                    )
+                else:
+                    body = self._read_json_body(MAX_CUSTOM_UPLOAD_BYTES)
+                    if not isinstance(body, dict):
+                        raise ValueError("JSON body must be an object")
+                    files = body.get("files") if isinstance(body.get("files"), list) else [body]
+                    res = import_custom_assets(
+                        category=str(body.get("category") or "auto"),
+                        files=files,
+                        conflict_policy=str(body.get("conflictPolicy") or body.get("conflict") or "rename"),
+                        auto_convert=bool(body.get("autoConvert", False)),
+                    )
+                if not res.get("imported") and res.get("errors"):
+                    first_code = str(res["errors"][0].get("code") or "")
+                    status = HTTPStatus.FORBIDDEN if first_code == "SECURITY_ERROR" else HTTPStatus.BAD_REQUEST
+                else:
+                    status = HTTPStatus.CREATED if res.get("ok") else HTTPStatus.OK
+                self._send_json(status, res)
+                return
+
             body = self._read_json_body()
 
             if path == "/api/stories":
@@ -454,6 +528,41 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, request_stage_preview(stage_obj))
                 return
 
+            if path == "/api/assets/custom/meta":
+                if not isinstance(body, dict):
+                    raise ValueError("JSON body must be an object")
+                res = update_custom_asset_meta(
+                    rel_path=str(body.get("relPath") or body.get("path") or ""),
+                    display_name=body.get("displayName"),
+                    tags=body.get("tags") if isinstance(body.get("tags"), list) else None,
+                )
+                self._send_json(HTTPStatus.OK, res)
+                return
+
+            if path == "/api/assets/custom/characters":
+                if not isinstance(body, dict):
+                    raise ValueError("JSON body must be an object")
+                res = upsert_custom_character(body)
+                self._send_json(HTTPStatus.OK, res)
+                return
+
+            if path == "/api/assets/preview/thumbs":
+                if not isinstance(body, dict):
+                    raise ValueError("JSON body must be an object")
+                ids = body.get("assetIds") if isinstance(body.get("assetIds"), list) else []
+                opts = body.get("options") if isinstance(body.get("options"), dict) else {}
+                story_id = str(body.get("storyId") or "")
+                max_w = int(opts.get("maxW") or body.get("maxW") or 240)
+                max_h = int(opts.get("maxH") or body.get("maxH") or 135)
+                assets = []
+                for aid in ids[:60]:
+                    a = get_asset_by_id(str(aid), story_id=story_id)
+                    if a is not None:
+                        assets.append(a)
+                res = request_thumbnails_batch(assets, max_w=max_w, max_h=max_h, story_id=story_id, interactive=True)
+                self._send_json(HTTPStatus.OK, res)
+                return
+
             if path == "/api/assets/preview/image":
                 if not isinstance(body, dict):
                     raise ValueError("JSON body must be an object")
@@ -532,6 +641,41 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
         path = unquote(parsed.path)
 
         try:
+            if path == "/api/assets/custom/import":
+                qs = parse_qs(parsed.query)
+                ctype = str(self.headers.get("Content-Type") or "").lower()
+                if "application/octet-stream" in ctype:
+                    raw = self._read_raw_body(MAX_CUSTOM_UPLOAD_BYTES)
+                    res = import_custom_assets(
+                        category=qs.get("category", ["auto"])[0],
+                        files=[{
+                            "filename": qs.get("filename", [""])[0],
+                            "contentBytes": raw,
+                            "displayName": qs.get("displayName", [""])[0],
+                            "overwrite": qs.get("conflict", [""])[0].lower() == "overwrite",
+                        }],
+                        conflict_policy=qs.get("conflict", ["rename"])[0],
+                        auto_convert=qs.get("autoConvert", ["0"])[0] in ("1", "true", "yes"),
+                    )
+                else:
+                    body = self._read_json_body(MAX_CUSTOM_UPLOAD_BYTES)
+                    if not isinstance(body, dict):
+                        raise ValueError("JSON body must be an object")
+                    files = body.get("files") if isinstance(body.get("files"), list) else [body]
+                    res = import_custom_assets(
+                        category=str(body.get("category") or "auto"),
+                        files=files,
+                        conflict_policy=str(body.get("conflictPolicy") or body.get("conflict") or "rename"),
+                        auto_convert=bool(body.get("autoConvert", False)),
+                    )
+                if not res.get("imported") and res.get("errors"):
+                    first_code = str(res["errors"][0].get("code") or "")
+                    status = HTTPStatus.FORBIDDEN if first_code == "SECURITY_ERROR" else HTTPStatus.BAD_REQUEST
+                else:
+                    status = HTTPStatus.CREATED if res.get("ok") else HTTPStatus.OK
+                self._send_json(status, res)
+                return
+
             body = self._read_json_body()
             if not isinstance(body, dict):
                 raise ValueError("JSON body must be an object")
@@ -578,6 +722,19 @@ class EditorHTTPHandler(BaseHTTPRequestHandler):
         path = unquote(parsed.path)
 
         try:
+            if path == "/api/assets/custom/file":
+                qs = parse_qs(parsed.query)
+                rel = qs.get("path", [""])[0]
+                self._send_json(HTTPStatus.OK, delete_custom_asset(rel))
+                return
+
+            if path.startswith("/api/assets/custom/characters/"):
+                cid = path[len("/api/assets/custom/characters/"):]
+                if ".." in cid or "/" in cid or not cid:
+                    raise SecurityError("Invalid characterId")
+                self._send_json(HTTPStatus.OK, delete_custom_character(cid))
+                return
+
             if path.startswith("/api/assets/favorites/"):
                 aid = path[len("/api/assets/favorites/"):]
                 if ".." in aid or "/" in aid or not aid:
@@ -625,6 +782,7 @@ def main() -> None:
         print(f"[IPC] Cleaned {cleaned} stale preview IPC dir(s).")
     ensure_ipc_dir()
 
+    start_background_prewarm()
     srv = create_server(args.host, args.port)
     print(f"SenrenBanka Story Editor v{EDITOR_VERSION} running at http://{args.host}:{srv.server_address[1]}/")
     print(f"Workspace root: {PROJECT_ROOT}")
@@ -635,6 +793,7 @@ def main() -> None:
     except KeyboardInterrupt:
         print("\nShutting down...")
     finally:
+        stop_background_prewarm()
         srv.server_close()
         cleanup_ipc_dir()
 

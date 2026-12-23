@@ -155,9 +155,11 @@ async function refreshCatalog() {
   }
 }
 
-async function refreshCustomAssets() {
+async function refreshCustomAssets(params = {}) {
   try {
-    store.state.customAssets = await api.getCustomAssets();
+    const res = await api.getCustomAssets(params);
+    store.state.customAssets = res;
+    store.state.customCharacters = Array.isArray(res?.characters) ? res.characters : [];
     store.emit("customAssets");
   } catch (err) {
     toast(`读取自定义素材失败：${err.message}`, "error");
@@ -175,11 +177,13 @@ async function refreshAssetCategories() {
   }
 }
 
+let assetsRefreshGen = 0;
 async function refreshAssets() {
+  const gen = ++assetsRefreshGen;
   try {
     const f = store.state.assetFilter;
     if (f.type === "__custom__") {
-      await refreshCustomAssets();
+      await refreshCustomAssets({ q: f.q || "" });
       return;
     }
     if (f.type === "__recent__") {
@@ -200,23 +204,12 @@ async function refreshAssets() {
       pageSize: f.pageSize,
       storyId: store.state.storyId || "",
     };
-    store.state.assetQueryResult = await api.queryAssets(params);
-    if (store.state.officialStatus?.synced && f.type !== "__favorites__") {
-      try {
-        const offRes = await api.queryOfficialAssets({
-          type: f.type || "",
-          character: f.character || "",
-          q: f.q || "",
-          page: f.page,
-          pageSize: f.pageSize,
-          storyId: store.state.storyId || "",
-        });
-        store.state.officialAssetsResult = offRes;
-      } catch {}
-    }
+    const res = await api.queryAssets(params);
+    if (gen !== assetsRefreshGen) return;
+    store.state.assetQueryResult = res;
     store.emit("assets");
   } catch (err) {
-    toast(`检索素材失败：${err.message}`, "error");
+    if (gen === assetsRefreshGen) toast(`检索素材失败：${err.message}`, "error");
   }
 }
 
@@ -753,6 +746,46 @@ const actions = {
   ensurePreviewBridge: async (allowLaunch = true) => connectOrEnsureBridge(allowLaunch),
   imagePreview: (assetId, options = {}, officialVerified = false) =>
     api.requestImagePreview(assetId, store.state.storyId || "", options, officialVerified),
+  thumbsBatch: (assetIds, options = {}) =>
+    api.requestThumbnailsBatch(assetIds, options, store.state.storyId || ""),
+  getCustomAssetSpec: () => api.getCustomAssetSpec(),
+  importCustomAssets: (payload) => api.importCustomAssets(payload),
+  updateCustomAssetMeta: (payload) => api.updateCustomAssetMeta(payload),
+  deleteCustomAsset: (relPath) => api.deleteCustomAsset(relPath),
+  listCustomCharacters: () => api.listCustomCharacters(),
+  upsertCustomCharacter: async (payload) => {
+    const res = await api.upsertCustomCharacter(payload);
+    if (res?.characters) store.state.customCharacters = res.characters;
+    await refreshCustomAssets();
+    return res;
+  },
+  deleteCustomCharacter: async (charId) => {
+    const res = await api.deleteCustomCharacter(charId);
+    if (res?.characters) store.state.customCharacters = res.characters;
+    await refreshCustomAssets();
+    return res;
+  },
+  syncCharToStory: (charObj) => {
+    if (!charObj?.id) return;
+    store.updateStoryCharacters((chars) => {
+      const prev = chars[charObj.id] || {};
+      chars[charObj.id] = {
+        ...prev,
+        id: charObj.id,
+        name: charObj.name || prev.name || charObj.id,
+        source: charObj.source || prev.source || "custom",
+        defaultPos: charObj.defaultPos || prev.defaultPos || "center",
+        defaultScale: charObj.defaultScale ?? prev.defaultScale ?? 1,
+        defaultZ: charObj.defaultZ ?? prev.defaultZ ?? 20,
+        ...(charObj.offsetY !== undefined ? { offsetY: Number(charObj.offsetY) } : {}),
+        ...(charObj.defaultDress ? { defaultDress: charObj.defaultDress } : {}),
+        ...(charObj.defaultExpression ? { defaultExpression: charObj.defaultExpression } : {}),
+        ...(charObj.image ? { image: charObj.image } : {}),
+        ...(charObj.dresses ? { dresses: JSON.parse(JSON.stringify(charObj.dresses)) } : {}),
+        ...(charObj.stand ? { stand: JSON.parse(JSON.stringify(charObj.stand)) } : {}),
+      };
+    }, `同步角色 ${charObj.id}`);
+  },
   audioPreview: (action, payload = {}) => api.requestAudioPreview(action, payload),
   bindAssetInteractive,
   openAssetStudio: (presetType = "") => {

@@ -21,6 +21,7 @@ CUSTOM_ASSETS_ROOT = MOD_ROOT / "assets" / "custom"
 FRONTEND_ROOT = PROJECT_ROOT / "editor" / "frontend"
 EDITOR_DATA_DIR = PROJECT_ROOT / "editor" / "data"
 USER_PREFS_PATH = EDITOR_DATA_DIR / "user_preferences.json"
+CUSTOM_META_PATH = EDITOR_DATA_DIR / "custom_assets_meta.json"
 SETTINGS_PATH = EDITOR_DATA_DIR / "settings.json"
 
 _WS_HASH = hashlib.sha1(str(PROJECT_ROOT).encode("utf-8")).hexdigest()[:8]
@@ -35,6 +36,8 @@ DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 18450
 MAX_BACKUPS = 10
 MAX_BODY_BYTES = 16 * 1024 * 1024  # 16 MB safety limit
+MAX_CUSTOM_UPLOAD_BYTES = 32 * 1024 * 1024  # 32 MB batch import limit
+MAX_CUSTOM_FILE_BYTES = 20 * 1024 * 1024    # 20 MB per custom asset file
 
 STORY_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 UTF8_BOM = b"\xef\xbb\xbf"

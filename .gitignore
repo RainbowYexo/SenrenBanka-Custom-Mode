@@ -20,6 +20,10 @@ SenrenBankaCustomMod/logs/*.log
 SenrenBankaCustomMod/saves/*
 !SenrenBankaCustomMod/saves/.gitkeep
 
+# User-imported custom assets (keep README.md only)
+SenrenBankaCustomMod/assets/custom/*
+!SenrenBankaCustomMod/assets/custom/README.md
+
 # Editor automatic story/manifest backups, user prefs, and temp files
 SenrenBankaCustomMod/stories/.backups/
 SenrenBankaCustomMod/stories/*/.backups/

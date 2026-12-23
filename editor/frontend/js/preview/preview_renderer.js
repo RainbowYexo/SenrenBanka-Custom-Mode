@@ -76,7 +76,12 @@ export function createPreviewRenderer(stageEl, bridge, callbacks, storeRef = nul
 
     // 1. Prefer TRUE KiriKiriZ real-time stage render when background engine is online
     if (canRealStage) {
-      const payload = buildStagePayload(state, storeRef?.state?.story?.characters || {});
+      const mergedCharsMeta = {};
+      for (const cc of (storeRef?.state?.customCharacters || [])) {
+        if (cc?.id) mergedCharsMeta[cc.id] = cc;
+      }
+      Object.assign(mergedCharsMeta, storeRef?.state?.story?.characters || {});
+      const payload = buildStagePayload(state, mergedCharsMeta);
       try {
         const res = await api.requestStagePreview(payload);
         if (seq !== lastRenderSeq) return;

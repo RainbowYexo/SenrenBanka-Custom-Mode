@@ -218,6 +218,27 @@ export function findSectionForIndex(outline, nodeIndex) {
   return outline[0];
 }
 
+function _resolveCustomCharSrc(meta, dress, expr, explicitSrc = "", prevSrc = "") {
+  if (explicitSrc) return explicitSrc;
+  const d = dress || meta?.defaultDress || "default";
+  const e = expr || meta?.defaultExpression || "normal";
+  const dresses = meta?.dresses;
+  if (dresses && typeof dresses === "object") {
+    const byDress = dresses[d];
+    if (byDress && typeof byDress === "object") {
+      if (byDress[e]) return byDress[e];
+      if (byDress.normal) return byDress.normal;
+      const firstInDress = Object.values(byDress).find((v) => typeof v === "string" && v);
+      if (firstInDress) return firstInDress;
+    }
+    if (dresses.default && typeof dresses.default === "object") {
+      if (dresses.default[e]) return dresses.default[e];
+      if (dresses.default.normal) return dresses.default.normal;
+    }
+  }
+  return meta?.image || prevSrc || "";
+}
+
 /**
  * Compute an honest WYSIWYG stage snapshot at targetIdx without mutating `story`.
  * Returns a state object directly consumable by `preview_renderer.js`, plus `sources` provenance.
@@ -390,17 +411,23 @@ export function computeStageSnapshotAt(story, targetIdx, { inheritPrevious = tru
             } else {
               const meta = story?.characters?.[cid] || {};
               const prev = currentCharacterStates[cid] || {};
+              const effDress = node.dress || prev.dress || meta.stand?.defaultDress || meta.defaultDress || "default";
+              const effExpr = node.expression || prev.expression || meta.defaultExpression || "normal";
+              const effSource = node.source || meta.source || (node.src ? "custom" : "original");
+              const effSrc = effSource === "custom"
+                ? _resolveCustomCharSrc(meta, effDress, effExpr, node.src || node.image || "", prev.src || "")
+                : (node.src || prev.src || "");
               currentCharacterStates[cid] = {
                 charId: cid,
                 name: meta.name || prev.name || cid,
                 pos: node.pos || prev.pos || meta.defaultPos || "center",
-                dress: node.dress || prev.dress || meta.stand?.defaultDress || "default",
-                expression: node.expression || prev.expression || "normal",
+                dress: effDress,
+                expression: effExpr,
                 scale: node.scale !== undefined ? Number(node.scale) : (prev.scale ?? meta.defaultScale ?? 1),
                 opacity: node.opacity !== undefined ? Number(node.opacity) : (prev.opacity ?? 255),
                 z: node.z !== undefined ? Number(node.z) : (prev.z ?? meta.defaultZ ?? 20),
-                source: node.source || meta.source || "original",
-                src: node.src || prev.src || "",
+                source: effSource,
+                src: effSrc,
               };
               sources.characters[cid] = {
                 nodeIndex: i,
@@ -422,17 +449,25 @@ export function computeStageSnapshotAt(story, targetIdx, { inheritPrevious = tru
             charId: cid,
             name: meta.name || cid,
             pos: meta.defaultPos || "center",
-            dress: meta.stand?.defaultDress || "default",
+            dress: meta.stand?.defaultDress || meta.defaultDress || "default",
             scale: meta.defaultScale ?? 1,
             opacity: 255,
             z: meta.defaultZ ?? 20,
             source: meta.source || "original",
             src: "",
           };
+          const effDress = node.dress || prev.dress;
+          const effExpr = node.expression || prev.expression || "normal";
+          const effSource = node.source || prev.source || meta.source || "original";
+          const effSrc = effSource === "custom"
+            ? _resolveCustomCharSrc(meta, effDress, effExpr, node.src || node.image || "", prev.src || "")
+            : (node.src || prev.src || "");
           currentCharacterStates[cid] = {
             ...prev,
-            ...(node.dress ? { dress: node.dress } : {}),
-            expression: node.expression || prev.expression || "normal",
+            dress: effDress,
+            expression: effExpr,
+            source: effSource,
+            src: effSrc,
           };
           sources.characters[cid] = {
             nodeIndex: i,

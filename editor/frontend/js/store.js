@@ -84,7 +84,8 @@ export function createStore() {
     diagTab: "diagnostics", // diagnostics | json | vars | assets
     jsonView: "node",       // node | story | editor
     catalog: { total: 0, filtered: 0, countsByType: {}, countsByStatus: {}, characters: [], items: [] },
-    customAssets: { total: 0, items: [] },
+    customAssets: { total: 0, countsByCategory: {}, characters: [], items: [] },
+    customCharacters: [],
     assetFilter: { type: "", status: "", character: "", format: "", archive: "", q: "", sort: "id", order: "asc", page: 1, pageSize: 60 },
     assetCategories: null,
     assetQueryResult: { total: 0, filtered: 0, page: 1, pageSize: 60, totalPages: 1, items: [] },
@@ -106,6 +107,7 @@ export function createStore() {
     officialAssetsResult: { ok: false, total: 0, filtered: 0, page: 1, pageSize: 40, totalPages: 1, items: [] },
     assetStudioOpen: false,
     activeDebugIndex: null,
+    previewProgressIndex: 0,
     highlightErrorField: null,
     // LetsGal Studio Workbench state (UI-only, never written into story.json)
     activeModule: "script",          // "script" | "assets" | "map" | "debug" | "settings"
@@ -188,6 +190,7 @@ export function createStore() {
       state.zoom = state.editor.viewport?.zoom || 1.0;
       state.selectedEdge = null;
       state.selectedIndices = state.story?.script?.length > 0 ? [0] : [];
+      state.previewProgressIndex = 0;
       history.reset(snapshot("加载剧情"));
       state.dirtyStory = false;
       state.dirtyEditor = false;
@@ -235,6 +238,17 @@ export function createStore() {
       state.selectedEdge = edge || null;
       if (edge) state.selectedIndices = [];
       emit("edgeSelection");
+    },
+
+    setPreviewProgress(idx, reason = "progressChange") {
+      const len = state.story?.script?.length || 0;
+      if (len === 0) {
+        state.previewProgressIndex = 0;
+        return;
+      }
+      const clamped = Math.max(0, Math.min(len - 1, Number(idx) || 0));
+      state.previewProgressIndex = clamped;
+      emit(reason);
     },
 
     updateNode(idx, patchFn, reason = "nodeEdit", coalesceKey = null, label = "修改属性") {

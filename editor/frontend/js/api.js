@@ -112,6 +112,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ assetId, storyId, options, officialVerified }),
     }),
+  requestThumbnailsBatch: (assetIds, options = {}, storyId = "") =>
+    requestJson("/api/assets/preview/thumbs", {
+      method: "POST",
+      body: JSON.stringify({ assetIds, options, storyId }),
+    }),
   requestAudioPreview: (action, payload = {}) =>
     requestJson("/api/assets/preview/audio", {
       method: "POST",
@@ -123,5 +128,37 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   getLastSteamPreviewReport: () => requestJson("/api/preview/steam/last-report"),
-  getCustomAssets: () => requestJson("/api/assets/custom"),
+  getCustomAssetSpec: () => requestJson("/api/assets/custom/spec"),
+  getCustomAssets: (params = {}) => {
+    const sp = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== null && v !== "") sp.set(k, String(v));
+    }
+    const qs = sp.toString();
+    return requestJson(`/api/assets/custom${qs ? `?${qs}` : ""}`);
+  },
+  importCustomAssets: (payload) =>
+    requestJson("/api/assets/custom/import", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateCustomAssetMeta: (payload) =>
+    requestJson("/api/assets/custom/meta", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteCustomAsset: (relPath) =>
+    requestJson(`/api/assets/custom/file?path=${encodeURIComponent(relPath)}`, {
+      method: "DELETE",
+    }),
+  listCustomCharacters: () => requestJson("/api/assets/custom/characters"),
+  upsertCustomCharacter: (payload) =>
+    requestJson("/api/assets/custom/characters", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteCustomCharacter: (charId) =>
+    requestJson(`/api/assets/custom/characters/${encodeURIComponent(charId)}`, {
+      method: "DELETE",
+    }),
 };

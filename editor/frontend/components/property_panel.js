@@ -177,25 +177,155 @@ function buildDatalist(id, items) {
   return `<datalist id="${esc(id)}">${items.map((x) => `<option value="${esc(x)}"></option>`).join("")}</datalist>`;
 }
 
+function sanitizeCharIdClient(raw) {
+  return String(raw || "").trim().replace(/[^a-zA-Z0-9_-]/g, "_").replace(/^[_-]+|[_-]+$/g, "");
+}
+
+function getMergedCharMap(state, extraId = "") {
+  const map = new Map();
+  const storyChars = state?.story?.characters || {};
+  const customChars = state?.customCharacters || state?.customAssets?.characters || [];
+  const offChars = state?.officialCharacters || [];
+
+  for (const [id, c] of Object.entries(storyChars)) {
+    if (!id) continue;
+    const cm = customChars.find((x) => x.id === id) || null;
+    const om = offChars.find((x) => x.characterId === id) || null;
+    const isCustom = Boolean(c?.source === "custom" || cm);
+    map.set(id, {
+      id,
+      name: c?.name || cm?.name || om?.characterName || id,
+      source: isCustom ? "custom" : (c?.source || "original"),
+      inStory: true,
+      meta: c,
+      customMeta: cm,
+      officialMeta: om,
+    });
+  }
+  for (const cm of customChars) {
+    if (!cm?.id || map.has(cm.id)) continue;
+    map.set(cm.id, {
+      id: cm.id,
+      name: cm.name || cm.id,
+      source: "custom",
+      inStory: false,
+      meta: null,
+      customMeta: cm,
+      officialMeta: null,
+    });
+  }
+  for (const om of offChars) {
+    const id = om?.characterId;
+    if (!id || map.has(id)) continue;
+    map.set(id, {
+      id,
+      name: om.characterName || id,
+      source: "original",
+      inStory: false,
+      meta: null,
+      customMeta: null,
+      officialMeta: om,
+    });
+  }
+  if (extraId && !map.has(extraId)) {
+    map.set(extraId, {
+      id: extraId,
+      name: extraId,
+      source: "custom",
+      inStory: false,
+      meta: null,
+      customMeta: null,
+      officialMeta: null,
+    });
+  }
+  return map;
+}
+
+function getSyncedAssetPaths(state, kind, source = "original") {
+  if (source === "custom") {
+    const items = state?.customAssets?.items || [];
+    if (kind === "background" || kind === "bg_or_cg") {
+      return items.filter((x) => x.kind === "image" && ["backgrounds", "cg", "ui"].includes(x.category)).map((x) => x.relPath);
+    }
+    if (kind === "character") {
+      return items.filter((x) => x.kind === "image" && x.category === "characters").map((x) => x.relPath);
+    }
+    if (kind === "bgm") return items.filter((x) => x.kind === "audio" && x.category === "bgm").map((x) => x.relPath);
+    if (kind === "se") return items.filter((x) => x.kind === "audio" && x.category === "se").map((x) => x.relPath);
+    if (kind === "voice") return items.filter((x) => x.kind === "audio" && x.category === "voice").map((x) => x.relPath);
+    return items.map((x) => x.relPath);
+  }
+  const cat = state?.catalog?.items || [];
+  if (kind === "bg_or_cg" || kind === "background") {
+    return cat.filter((x) => x.assetType === "background" || x.assetType === "cg").map((x) => x.storagePath);
+  }
+  if (kind === "bgm") return cat.filter((x) => x.assetType === "bgm").map((x) => x.storagePath);
+  if (kind === "se") return cat.filter((x) => x.assetType === "se").map((x) => x.storagePath);
+  if (kind === "voice") return cat.filter((x) => x.assetType === "voice").map((x) => x.storagePath);
+  return [];
+}
+
+function getCharDressAndExprLists(charInfo, selectedDress = "") {
+  if (!charInfo) return { dresses: [], expressions: [], dressesMap: null };
+  if (charInfo.source === "custom") {
+    const mergedDresses = {};
+    for (const srcObj of [charInfo.customMeta?.dresses, charInfo.meta?.dresses]) {
+      if (srcObj && typeof srcObj === "object") {
+        for (const [dk, emap] of Object.entries(srcObj)) {
+          if (!mergedDresses[dk]) mergedDresses[dk] = {};
+          if (emap && typeof emap === "object") Object.assign(mergedDresses[dk], emap);
+        }
+      }
+    }
+    const dresses = Object.keys(mergedDresses);
+    const dk = selectedDress || charInfo.meta?.defaultDress || charInfo.customMeta?.defaultDress || dresses[0] || "default";
+    const exprs = Object.keys(mergedDresses[dk] || {});
+    return { dresses, expressions: exprs, dressesMap: mergedDresses };
+  }
+  const stand = charInfo.meta?.stand || charInfo.officialMeta?.standSpec;
+  const dresses = Array.from(new Set([
+    ...(stand?.dresses ? Object.keys(stand.dresses) : []),
+    ...(charInfo.officialMeta?.dresses || []),
+  ]));
+  const expressions = Array.from(new Set([
+    ...(stand?.expressions ? Object.keys(stand.expressions) : []),
+    ...(charInfo.officialMeta?.faces || []),
+  ]));
+  return { dresses, expressions, dressesMap: null };
+}
+
 export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
-  function renderSpecific(node, charIds, labels) {
+  let showInlineNewChar = false;
+
+  function renderSpecific(node, charMap, labels) {
     const charOpts = [
       { value: "", label: "(无)" },
-      ...charIds.map((id) => ({ value: id, label: `${id} (${store.state.story?.characters?.[id]?.name || id})` })),
+      ...Array.from(charMap.values()).map((c) => ({
+        value: c.id,
+        label: `${c.id} (${c.name})${c.source === "custom" ? " [自定义]" : (c.inStory ? "" : " [原版]")}`,
+      })),
     ];
+    const st = store.state;
 
     switch (node.type) {
-      case "say":
+      case "say": {
+        const vSrc = node.voiceSource || "original";
+        const voicePaths = getSyncedAssetPaths(st, "voice", vSrc);
         return `
           ${fieldSelect("角色 ID (charId)", "charId", node.charId, charOpts)}
           ${fieldInput("发言姓名 (speaker)", "speaker", node.speaker, "text", "朝武芳乃")}
           ${fieldTextarea("对话正文 (text)", "text", node.text, "输入对话...")}
-          ${fieldInput("语音路径 (voice)", "voice", node.voice, "text", "yos001_001.ogg")}
+          <div class="form-row">
+            <label>语音路径 (voice)</label>
+            <input type="text" data-prop="voice" list="say-voice-list" value="${esc(node.voice ?? "")}" placeholder="yos001_001.ogg" />
+          </div>
+          ${buildDatalist("say-voice-list", voicePaths)}
           <div class="form-row-inline">
-            ${fieldSelect("语音来源", "voiceSource", node.voiceSource || "original", ["original", "custom"])}
+            ${fieldSelect("语音来源", "voiceSource", vSrc, ["original", "custom"])}
             ${fieldInput("语速 ms (可选)", "speed", node.speed, "number", "28")}
           </div>
         `;
+      }
       case "narrate":
         return `
           ${fieldTextarea("旁白正文 (text)", "text", node.text, "输入旁白...")}
@@ -215,10 +345,16 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
           ${fieldInput("结局 ID (endingId)", "endingId", node.endingId, "text", "ending_yoshino_shrine")}
           ${fieldInput("结局标题 (title)", "title", node.title, "text", "暮色神社之约")}
         `;
-      case "background":
+      case "background": {
+        const bgSrc = node.source || "original";
+        const bgPaths = getSyncedAssetPaths(st, "bg_or_cg", bgSrc);
         return `
-          ${fieldSelect("素材来源 (source)", "source", node.source || "original", ["original", "custom"])}
-          ${fieldInput("图片路径 (src)", "src", node.src, "text", "神社_境内B.png")}
+          ${fieldSelect("素材来源 (source)", "source", bgSrc, ["original", "custom"])}
+          <div class="form-row">
+            <label>图片路径 (src)</label>
+            <input type="text" data-prop="src" list="bg-src-list" value="${esc(node.src ?? "")}" placeholder="神社_境内B.png" />
+          </div>
+          ${buildDatalist("bg-src-list", bgPaths)}
           ${fieldCheckbox("作为事件 CG 显示 (isCg)", "isCg", !!node.isCg)}
           <div class="form-row-inline">
             ${fieldInput("CG 差分 (diff)", "diff", node.diff, "text", "Aa")}
@@ -227,19 +363,31 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
           ${fieldInput("纯色背景 (color, 可选)", "color", node.color, "text", "0xFF000000")}
           ${fieldInput("过渡时长 ms (可选)", "duration", node.duration, "number", "0")}
         `;
+      }
       case "character": {
-        const stand = store.state.story?.characters?.[node.charId]?.stand;
-        const dressKeys = stand?.dresses ? Object.keys(stand.dresses) : [];
-        const exprKeys = stand?.expressions ? Object.keys(stand.expressions) : [];
+        const cInfo = charMap.get(node.charId || "");
+        const effSource = node.source || cInfo?.source || "original";
+        const { dresses: dressKeys, expressions: exprKeys } = getCharDressAndExprLists(cInfo, node.dress);
+        const customCharPaths = getSyncedAssetPaths(st, "character", "custom");
         return `
-          ${fieldSelect("动作 (action)", "action", node.action || "show", ["show", "hide", "move", "clearAll"])}
+          <div class="form-row-inline">
+            ${fieldSelect("动作 (action)", "action", node.action || "show", ["show", "hide", "move", "clearAll"])}
+            ${fieldSelect("素材来源 (source)", "source", effSource, ["original", "custom"])}
+          </div>
           ${fieldSelect("角色 ID (charId)", "charId", node.charId, charOpts)}
           <div class="form-row-inline">
-            <div class="form-row"><label>服装 (dress)</label><input type="text" data-prop="dress" list="char-dress-list" value="${esc(node.dress ?? "")}" placeholder="miko" /></div>
-            <div class="form-row"><label>表情 (expression)</label><input type="text" data-prop="expression" list="char-expr-list" value="${esc(node.expression ?? "")}" placeholder="normal" /></div>
+            <div class="form-row"><label>服装 (dress)</label><input type="text" data-prop="dress" list="char-dress-list" value="${esc(node.dress ?? "")}" placeholder="default" /></div>
+            <div class="form-row"><label>表情/拆分 (expression)</label><input type="text" data-prop="expression" list="char-expr-list" value="${esc(node.expression ?? "")}" placeholder="normal" /></div>
           </div>
           ${buildDatalist("char-dress-list", dressKeys)}
           ${buildDatalist("char-expr-list", exprKeys)}
+          ${(effSource === "custom" || node.src) ? `
+            <div class="form-row">
+              <label>自定义立绘路径 (src)</label>
+              <input type="text" data-prop="src" list="char-custom-src-list" value="${esc(node.src ?? "")}" placeholder="characters/pyz.png" />
+            </div>
+            ${buildDatalist("char-custom-src-list", customCharPaths)}
+          ` : ""}
           <div class="form-row-inline">
             ${fieldSelect("站位 (pos)", "pos", node.pos || "", ["", "left", "center", "right"])}
             ${fieldInput("缩放 (scale)", "scale", node.scale, "number", "1.0")}
@@ -251,26 +399,40 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
         `;
       }
       case "expression": {
-        const stand = store.state.story?.characters?.[node.charId]?.stand;
-        const dressKeys = stand?.dresses ? Object.keys(stand.dresses) : [];
-        const exprKeys = stand?.expressions ? Object.keys(stand.expressions) : [];
+        const cInfo = charMap.get(node.charId || "");
+        const effSource = node.source || cInfo?.source || "original";
+        const { dresses: dressKeys, expressions: exprKeys } = getCharDressAndExprLists(cInfo, node.dress);
+        const customCharPaths = getSyncedAssetPaths(st, "character", "custom");
         return `
           ${fieldSelect("角色 ID (charId)", "charId", node.charId, charOpts)}
           <div class="form-row-inline">
             <div class="form-row"><label>服装 (dress, 可选)</label><input type="text" data-prop="dress" list="expr-dress-list" value="${esc(node.dress ?? "")}" placeholder="" /></div>
-            <div class="form-row"><label>表情 (expression)</label><input type="text" data-prop="expression" list="expr-face-list" value="${esc(node.expression ?? "")}" placeholder="smile" /></div>
+            <div class="form-row"><label>表情/拆分 (expression)</label><input type="text" data-prop="expression" list="expr-face-list" value="${esc(node.expression ?? "")}" placeholder="smile" /></div>
           </div>
           ${buildDatalist("expr-dress-list", dressKeys)}
           ${buildDatalist("expr-face-list", exprKeys)}
+          ${(effSource === "custom" || node.src) ? `
+            <div class="form-row">
+              <label>自定义立绘路径 (src, 可选)</label>
+              <input type="text" data-prop="src" list="expr-custom-src-list" value="${esc(node.src ?? "")}" placeholder="characters/pyz.png" />
+            </div>
+            ${buildDatalist("expr-custom-src-list", customCharPaths)}
+          ` : ""}
         `;
       }
-      case "audio":
+      case "audio": {
+        const aSrc = node.source || "original";
+        const bgmPaths = getSyncedAssetPaths(st, "bgm", aSrc);
         return `
           <div class="form-row-inline">
             ${fieldSelect("动作 (action)", "action", node.action || "play", ["play", "stop", "pause", "resume", "volume", "fade"])}
-            ${fieldSelect("来源 (source)", "source", node.source || "original", ["original", "custom"])}
+            ${fieldSelect("来源 (source)", "source", aSrc, ["original", "custom"])}
           </div>
-          ${fieldInput("BGM 路径 (src)", "src", node.src, "text", "BGM01.opus")}
+          <div class="form-row">
+            <label>BGM 路径 (src)</label>
+            <input type="text" data-prop="src" list="bgm-src-list" value="${esc(node.src ?? "")}" placeholder="BGM01.opus" />
+          </div>
+          ${buildDatalist("bgm-src-list", bgmPaths)}
           <div class="form-row-inline">
             ${fieldInput("音量 0-100", "volume", node.volume, "number", "65")}
             ${fieldInput("淡入 fadeIn ms", "fadeIn", node.fadeIn, "number", "800")}
@@ -278,28 +440,43 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
           </div>
           ${fieldCheckbox("循环播放 (loop)", "loop", node.loop !== false)}
         `;
-      case "sound":
+      }
+      case "sound": {
+        const sSrc = node.source || "original";
+        const sePaths = getSyncedAssetPaths(st, "se", sSrc);
         return `
           <div class="form-row-inline">
             ${fieldSelect("动作 (action)", "action", node.action || "play", ["play", "stop", "stopAll"])}
-            ${fieldSelect("来源 (source)", "source", node.source || "original", ["original", "custom"])}
+            ${fieldSelect("来源 (source)", "source", sSrc, ["original", "custom"])}
           </div>
-          ${fieldInput("SE 路径 (src)", "src", node.src, "text", "sound/★刀／抜く.ogg")}
+          <div class="form-row">
+            <label>SE 路径 (src)</label>
+            <input type="text" data-prop="src" list="se-src-list" value="${esc(node.src ?? "")}" placeholder="sound/★刀／抜く.ogg" />
+          </div>
+          ${buildDatalist("se-src-list", sePaths)}
           <div class="form-row-inline">
             ${fieldInput("音量 0-100", "volume", node.volume, "number", "85")}
             ${fieldInput("通道 ID (可选)", "id", node.id, "text", "")}
           </div>
         `;
-      case "voice":
+      }
+      case "voice": {
+        const voSrc = node.source || "original";
+        const voPaths = getSyncedAssetPaths(st, "voice", voSrc);
         return `
           <div class="form-row-inline">
             ${fieldSelect("动作 (action)", "action", node.action || "play", ["play", "stop", "skip"])}
-            ${fieldSelect("来源 (source)", "source", node.source || "original", ["original", "custom"])}
+            ${fieldSelect("来源 (source)", "source", voSrc, ["original", "custom"])}
           </div>
           ${fieldSelect("角色 (character)", "character", node.character, charOpts)}
-          ${fieldInput("语音路径 (src)", "src", node.src, "text", "yos001_001.ogg")}
+          <div class="form-row">
+            <label>语音路径 (src)</label>
+            <input type="text" data-prop="src" list="vo-src-list" value="${esc(node.src ?? "")}" placeholder="yos001_001.ogg" />
+          </div>
+          ${buildDatalist("vo-src-list", voPaths)}
           ${fieldCheckbox("等待播完 (waitForEnd)", "waitForEnd", !!node.waitForEnd)}
         `;
+      }
       case "wait":
         return `
           ${fieldSelect("等待模式 (mode)", "mode", node.mode || "timeout", ["timeout", "click", "dialogue", "audio", "animation", "event"])}
@@ -307,20 +484,27 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
           ${fieldCheckbox("可跳过 (skippable)", "skippable", node.skippable !== false)}
           ${fieldCheckbox("可暂停 (pausable)", "pausable", node.pausable !== false)}
         `;
-      case "transition":
+      case "transition": {
+        const trSrc = node.source || "original";
+        const trPaths = getSyncedAssetPaths(st, "bg_or_cg", trSrc);
         return `
           <div class="form-row-inline">
             ${fieldSelect("效果 (effect)", "effect", node.effect || "fade_in", ["fade_in", "fade_out", "crossfade", "dissolve", "flash", "shake"])}
             ${fieldSelect("缓动 (easing)", "easing", node.easing || "easeInOut", ["linear", "easeIn", "easeOut", "easeInOut"])}
           </div>
           <div class="form-row-inline">
-            ${fieldSelect("来源 (source)", "source", node.source || "original", ["original", "custom"])}
+            ${fieldSelect("来源 (source)", "source", trSrc, ["original", "custom"])}
             ${fieldInput("时长 ms", "duration", node.duration, "number", "600")}
           </div>
-          ${fieldInput("目标图片 (src, 可选)", "src", node.src, "text", "街_甘味処A.png")}
+          <div class="form-row">
+            <label>目标图片 (src, 可选)</label>
+            <input type="text" data-prop="src" list="tr-src-list" value="${esc(node.src ?? "")}" placeholder="街_甘味処A.png" />
+          </div>
+          ${buildDatalist("tr-src-list", trPaths)}
           ${fieldCheckbox("作为 CG (isCg)", "isCg", !!node.isCg)}
           ${fieldInput("CG 差分 (diff, 可选)", "diff", node.diff, "text", "Aa")}
         `;
+      }
       case "set":
         return `
           <div class="form-row-inline">
@@ -452,6 +636,106 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
     }
   }
 
+  function renderInlineCharEditor(node, charMap) {
+    if (!["say", "character", "expression", "voice"].includes(node.type)) return "";
+    const cid = node.charId || node.character || "";
+    const cInfo = cid ? charMap.get(cid) : null;
+    const customCharPaths = getSyncedAssetPaths(store.state, "character", "custom");
+    const isCustom = cInfo?.source === "custom";
+    const { dressesMap } = getCharDressAndExprLists(cInfo, node.dress);
+    const splitRows = [];
+    if (dressesMap) {
+      for (const [dk, emap] of Object.entries(dressesMap)) {
+        for (const [ek, pv] of Object.entries(emap || {})) {
+          splitRows.push({ dk, ek, pv });
+        }
+      }
+    }
+    const meta = cInfo?.meta || cInfo?.customMeta || {};
+
+    return `
+      <div class="prop-section">
+        <div class="prop-section-title" style="display:flex;justify-content:space-between;align-items:center;">
+          <span>自定义角色参数</span>
+          <button id="pp-toggle-new-char" class="btn btn-xs btn-primary">+ 新建角色</button>
+        </div>
+        ${showInlineNewChar ? `
+          <div class="cond-box" style="margin-bottom:8px;">
+            <div class="form-row-inline">
+              <div class="form-row"><label>角色 ID</label><input id="pp-nc-id" type="text" placeholder="alice" /></div>
+              <div class="form-row"><label>显示名</label><input id="pp-nc-name" type="text" placeholder="爱丽丝" /></div>
+            </div>
+            <div class="form-row">
+              <label>立绘图片</label>
+              <select id="pp-nc-img">
+                <option value="">(暂不绑定)</option>
+                ${customCharPaths.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("")}
+              </select>
+            </div>
+            <div class="form-row-inline">
+              <div class="form-row"><label>服装名</label><input id="pp-nc-dress" type="text" value="default" /></div>
+              <div class="form-row"><label>表情/拆分</label><input id="pp-nc-expr" type="text" value="normal" /></div>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button id="pp-nc-create" class="btn btn-xs btn-primary" style="flex:1;">创建并绑定</button>
+              <button id="pp-nc-cancel" class="btn btn-xs">取消</button>
+            </div>
+          </div>
+        ` : ""}
+        ${cInfo ? `
+          <div class="form-row-inline">
+            <div class="form-row"><label>显示名 (${esc(cid)})</label><input id="pp-ch-name" type="text" value="${esc(cInfo.name)}" /></div>
+            <div class="form-row">
+              <label>来源</label>
+              <select id="pp-ch-source">
+                <option value="custom" ${isCustom ? "selected" : ""}>custom</option>
+                <option value="original" ${!isCustom ? "selected" : ""}>original</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row-inline">
+            <div class="form-row">
+              <label>默认站位</label>
+              <select id="pp-ch-pos">
+                <option value="left" ${(meta.defaultPos || "center") === "left" ? "selected" : ""}>left</option>
+                <option value="center" ${(meta.defaultPos || "center") === "center" ? "selected" : ""}>center</option>
+                <option value="right" ${(meta.defaultPos || "center") === "right" ? "selected" : ""}>right</option>
+              </select>
+            </div>
+            <div class="form-row"><label>缩放</label><input id="pp-ch-scale" type="number" step="0.05" value="${esc(meta.defaultScale ?? 1)}" /></div>
+          </div>
+          <div class="form-row-inline">
+            <div class="form-row"><label>层级 Z</label><input id="pp-ch-z" type="number" value="${esc(meta.defaultZ ?? 20)}" /></div>
+            <div class="form-row"><label>垂直偏移 offsetY</label><input id="pp-ch-offsety" type="number" value="${esc(meta.offsetY ?? "")}" placeholder="24" /></div>
+          </div>
+          <button id="pp-ch-save" class="btn btn-xs btn-primary" style="width:100%;margin-bottom:6px;">保存角色参数并同步</button>
+          ${isCustom ? `
+            <div class="cond-box">
+              <div style="font-size:10px;color:var(--gold);font-weight:600;margin-bottom:4px;">服装 / 拆分映射 (${splitRows.length})</div>
+              ${splitRows.map((sr) => `
+                <div style="display:flex;align-items:center;gap:4px;font-size:10.5px;margin-bottom:3px;">
+                  <button class="lg-expr-pill" data-pp-apply-split="${esc(sr.dk)}|${esc(sr.ek)}|${esc(sr.pv)}" title="应用到当前节点" style="padding:1px 6px;font-size:10px;">${esc(sr.dk)}/${esc(sr.ek)}</button>
+                  <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--font-mono);color:var(--text-dim);" title="${esc(sr.pv)}">${esc(sr.pv)}</span>
+                  <button class="btn btn-xs btn-danger" data-pp-del-split="${esc(sr.dk)}|${esc(sr.ek)}" style="padding:0 5px;">×</button>
+                </div>
+              `).join("") || '<div style="font-size:10px;color:var(--text-dim);">暂无拆分</div>'}
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:6px;">
+                <input id="pp-sp-dress" type="text" placeholder="服装 (default)" value="${esc(node.dress || "default")}" style="font-size:10.5px;padding:2px 5px;" />
+                <input id="pp-sp-expr" type="text" placeholder="拆分 (smile)" style="font-size:10.5px;padding:2px 5px;" />
+              </div>
+              <div style="display:flex;gap:4px;margin-top:4px;">
+                <select id="pp-sp-img" style="flex:1;font-size:10.5px;padding:2px 4px;">
+                  ${customCharPaths.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("") || '<option value="">无自定义立绘</option>'}
+                </select>
+                <button id="pp-sp-add" class="btn btn-xs">+ 添加拆分</button>
+              </div>
+            </div>
+          ` : ""}
+        ` : `<div style="font-size:11px;color:var(--text-dim);">选择角色或点击「+ 新建角色」即可编辑参数与服装拆分。</div>`}
+      </div>
+    `;
+  }
+
   function render() {
     const selList = store.state.selectedIndices || [];
     if (selList.length > 1) {
@@ -504,7 +788,7 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
 
     const total = store.state.story?.script?.length || 0;
     badgeEl.textContent = `#${idx} ${node.type}`;
-    const charIds = Object.keys(store.state.story?.characters || {});
+    const charMap = getMergedCharMap(store.state, node.charId || node.character || "");
     const { labels } = getNodeLabels(store.state.story);
 
     bodyEl.innerHTML = `
@@ -533,11 +817,12 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
           <span>指令参数</span>
           ${pickPresetForNode(node) !== "" || node.type === "background" ? `<button id="prop-pick-asset" class="btn btn-xs">从素材库选择</button>` : ""}
         </div>
-        ${renderSpecific(node, charIds, labels)}
+        ${renderSpecific(node, charMap, labels)}
       </div>
+      ${renderInlineCharEditor(node, charMap)}
     `;
 
-    bindEvents(idx);
+    bindEvents(idx, charMap);
 
     // Highlight specific parameter field when jumped from Debugger Error Locator
     const hf = store.state.highlightErrorField;
@@ -552,7 +837,7 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
     }
   }
 
-  function bindEvents(idx) {
+  function bindEvents(idx, charMap = new Map()) {
     bodyEl.querySelector("#prop-move-up")?.addEventListener("click", () => store.moveNodeOrder(idx, -1));
     bodyEl.querySelector("#prop-move-down")?.addEventListener("click", () => store.moveNodeOrder(idx, 1));
     bodyEl.querySelector("#prop-dup")?.addEventListener("click", () => actions.duplicateSelected());
@@ -562,11 +847,148 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
       actions.openAssetStudio?.(pickPresetForNode(n));
     });
 
+    // Inline custom character parameter editor events
+    bodyEl.querySelector("#pp-toggle-new-char")?.addEventListener("click", () => {
+      showInlineNewChar = !showInlineNewChar;
+      render();
+    });
+    bodyEl.querySelector("#pp-nc-cancel")?.addEventListener("click", () => {
+      showInlineNewChar = false;
+      render();
+    });
+    bodyEl.querySelector("#pp-nc-create")?.addEventListener("click", async () => {
+      const cid = sanitizeCharIdClient(bodyEl.querySelector("#pp-nc-id")?.value || "");
+      const cname = bodyEl.querySelector("#pp-nc-name")?.value?.trim() || cid;
+      const img = bodyEl.querySelector("#pp-nc-img")?.value || "";
+      const dress = bodyEl.querySelector("#pp-nc-dress")?.value?.trim() || "default";
+      const expr = bodyEl.querySelector("#pp-nc-expr")?.value?.trim() || "normal";
+      if (!cid) { actions.toast("请输入有效的角色 ID", "warn"); return; }
+      try {
+        const res = await actions.upsertCustomCharacter?.({
+          id: cid,
+          name: cname,
+          source: "custom",
+          defaultPos: "center",
+          defaultScale: 1,
+          defaultZ: 20,
+          defaultDress: dress,
+          defaultExpression: expr,
+          image: img,
+          dresses: { [dress]: img ? { [expr]: img } : {} },
+        });
+        if (res?.character) actions.syncCharToStory?.(res.character);
+        store.updateNode(idx, (n) => {
+          if (n.type === "voice") n.character = cid;
+          else n.charId = cid;
+          if (n.type === "say") n.speaker = cname;
+          if (n.type === "character" || n.type === "expression") {
+            n.source = "custom";
+            n.dress = dress;
+            n.expression = expr;
+            if (img) n.src = img;
+          }
+        }, "structureChange", null, "创建并绑定角色");
+        showInlineNewChar = false;
+        actions.toast(`已创建并绑定自定义角色 ${cname} (${cid})`, "ok");
+      } catch (err) {
+        actions.toast(`创建角色失败：${err.message}`, "error");
+      }
+    });
+
+    const curNodeRef = store.getSelectedNode();
+    const activeCid = curNodeRef?.charId || curNodeRef?.character || "";
+    const activeInfo = activeCid ? charMap.get(activeCid) : null;
+
+    const persistCustomCharPatch = async (mutator, toastMsg) => {
+      if (!activeCid) return;
+      const base = activeInfo?.customMeta || activeInfo?.meta || {
+        id: activeCid,
+        name: activeInfo?.name || activeCid,
+        source: "custom",
+        defaultPos: "center",
+        defaultScale: 1,
+        defaultZ: 20,
+        defaultDress: "default",
+        defaultExpression: "normal",
+        image: "",
+        dresses: { default: {} },
+      };
+      const next = JSON.parse(JSON.stringify({ ...base, id: activeCid }));
+      if (!next.dresses || typeof next.dresses !== "object") next.dresses = {};
+      mutator(next);
+      if (next.source === "custom") {
+        try {
+          const res = await actions.upsertCustomCharacter?.(next);
+          if (res?.character) actions.syncCharToStory?.(res.character);
+        } catch (err) {
+          actions.toast(`保存自定义角色失败：${err.message}`, "error");
+          return;
+        }
+      } else {
+        actions.syncCharToStory?.(next);
+      }
+      actions.toast(toastMsg, "ok");
+      render();
+    };
+
+    bodyEl.querySelector("#pp-ch-save")?.addEventListener("click", () => {
+      const nm = bodyEl.querySelector("#pp-ch-name")?.value?.trim() || activeCid;
+      const src = bodyEl.querySelector("#pp-ch-source")?.value || "custom";
+      const pos = bodyEl.querySelector("#pp-ch-pos")?.value || "center";
+      const scale = Number(bodyEl.querySelector("#pp-ch-scale")?.value) || 1;
+      const z = Number(bodyEl.querySelector("#pp-ch-z")?.value) || 20;
+      const offYRaw = bodyEl.querySelector("#pp-ch-offsety")?.value;
+      persistCustomCharPatch((ch) => {
+        ch.name = nm;
+        ch.source = src;
+        ch.defaultPos = pos;
+        ch.defaultScale = scale;
+        ch.defaultZ = z;
+        if (offYRaw !== undefined && offYRaw !== "") ch.offsetY = Number(offYRaw);
+        else delete ch.offsetY;
+      }, `已保存角色 ${nm} 参数`);
+    });
+
+    bodyEl.querySelector("#pp-sp-add")?.addEventListener("click", () => {
+      const dk = bodyEl.querySelector("#pp-sp-dress")?.value?.trim() || "default";
+      const ek = bodyEl.querySelector("#pp-sp-expr")?.value?.trim() || "normal";
+      const img = bodyEl.querySelector("#pp-sp-img")?.value || "";
+      if (!img) { actions.toast("请先在资产中心导入自定义立绘图片", "warn"); return; }
+      persistCustomCharPatch((ch) => {
+        ch.source = "custom";
+        if (!ch.dresses[dk]) ch.dresses[dk] = {};
+        ch.dresses[dk][ek] = img;
+        if (!ch.image) ch.image = img;
+      }, `已添加拆分 ${dk}/${ek}`);
+    });
+
+    bodyEl.querySelectorAll("[data-pp-del-split]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const [dk, ek] = btn.dataset.ppDelSplit.split("|");
+        persistCustomCharPatch((ch) => {
+          if (ch.dresses?.[dk]) delete ch.dresses[dk][ek];
+        }, `已删除拆分 ${dk}/${ek}`);
+      });
+    });
+
+    bodyEl.querySelectorAll("[data-pp-apply-split]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const [dk, ek, pv] = btn.dataset.ppApplySplit.split("|");
+        store.updateNode(idx, (n) => {
+          n.dress = dk;
+          n.expression = ek;
+          n.source = "custom";
+          if (pv) n.src = pv;
+        }, "structureChange", null, "应用服装拆分");
+      });
+    });
+
     // Standard property inputs (IME-safe, never triggers panel re-render)
     let isPropIme = false;
     bodyEl.querySelectorAll("[data-prop]").forEach((inp) => {
       const prop = inp.dataset.prop;
-      const isStruct = inp.dataset.bool === "1" && prop === "allowCancel";
+      const isStruct = (inp.dataset.bool === "1" && prop === "allowCancel")
+        || ["charId", "character", "source", "voiceSource", "dress"].includes(prop);
       const applyProp = () => {
         store.updateNode(idx, (n) => {
           if (inp.dataset.bool === "1") {
@@ -576,10 +998,41 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
             else n[prop] = Number(inp.value);
           } else if (n.type === "set" && prop === "value") {
             n[prop] = parseSmartValue(inp.value);
-          } else if (inp.value === "" && ["id", "label", "voice", "diff", "color", "dress", "pos", "cancelTarget", "defaultTarget", "elseTarget", "thenTarget"].includes(prop)) {
+          } else if (inp.value === "" && ["id", "label", "voice", "diff", "color", "dress", "pos", "src", "cancelTarget", "defaultTarget", "elseTarget", "thenTarget"].includes(prop)) {
             delete n[prop];
           } else {
+            const oldVal = n[prop];
             n[prop] = inp.value;
+            if (prop === "charId" && inp.value) {
+              const info = charMap.get(inp.value);
+              const oldInfo = oldVal ? charMap.get(oldVal) : null;
+              if (info && !info.inStory && (info.customMeta || info.officialMeta)) {
+                const payload = info.customMeta || {
+                  id: info.id,
+                  name: info.name,
+                  source: "original",
+                  defaultPos: "center",
+                  defaultScale: 1,
+                  defaultZ: 20,
+                  ...(info.officialMeta?.standSpec ? { stand: info.officialMeta.standSpec } : {}),
+                };
+                actions.syncCharToStory?.(payload);
+              }
+              if (info && n.type === "say" && (!n.speaker || (oldInfo && n.speaker === oldInfo.name))) {
+                n.speaker = info.name;
+              }
+              if (info && (n.type === "character" || n.type === "expression")) {
+                n.source = info.source;
+                if (info.source === "custom") {
+                  const dk = n.dress || info.customMeta?.defaultDress || "default";
+                  const ek = n.expression || info.customMeta?.defaultExpression || "normal";
+                  const mapped = info.customMeta?.dresses?.[dk]?.[ek] || info.customMeta?.image || "";
+                  if (mapped) n.src = mapped;
+                } else {
+                  delete n.src;
+                }
+              }
+            }
           }
         }, isStruct ? "structureChange" : "nodeEdit", `${idx}:${prop}`, `修改 ${prop}`);
       };
@@ -825,6 +1278,10 @@ export function mountPropertyPanel(bodyEl, badgeEl, store, actions) {
       reason === "history" ||
       reason === "jsonApplied"
     ) {
+      render();
+      return;
+    }
+    if ((reason === "storyMeta" || reason === "customAssets" || reason === "officialStatus") && !bodyEl.contains(document.activeElement)) {
       render();
     }
   });

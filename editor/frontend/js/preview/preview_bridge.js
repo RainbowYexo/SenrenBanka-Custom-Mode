@@ -66,10 +66,25 @@ export function createPreviewBridge(store) {
 
     async resolveCharacterImage(charState) {
       if (!charState?.charId) return { ok: false, fallbackReason: "缺少 charId" };
-      if (charState.source === "custom" && charState.src) {
-        return { ok: true, url: `/api/assets/custom/file?path=${encodeURIComponent(charState.src)}`, isCustom: true };
-      }
       const storyChar = store.state.story?.characters?.[charState.charId];
+      const customChar = (store.state.customCharacters || []).find((c) => c.id === charState.charId);
+      if (charState.source === "custom" || storyChar?.source === "custom" || (!store.state.officialCharacters?.some((c) => c.characterId === charState.charId) && customChar)) {
+        const dress = charState.dress || storyChar?.defaultDress || customChar?.defaultDress || "default";
+        const expr = charState.expression || storyChar?.defaultExpression || customChar?.defaultExpression || "normal";
+        const customSrc = charState.src
+          || storyChar?.dresses?.[dress]?.[expr]
+          || storyChar?.dresses?.[dress]?.normal
+          || storyChar?.dresses?.default?.[expr]
+          || storyChar?.dresses?.default?.normal
+          || storyChar?.image
+          || customChar?.dresses?.[dress]?.[expr]
+          || customChar?.dresses?.[dress]?.normal
+          || customChar?.image
+          || "";
+        if (customSrc) {
+          return { ok: true, url: `/api/assets/custom/file?path=${encodeURIComponent(customSrc)}`, isCustom: true };
+        }
+      }
       const offChar = (store.state.officialCharacters || []).find((c) => c.characterId === charState.charId);
       const standSpec = storyChar?.stand || offChar?.standSpec;
       const dressVal = standSpec?.dresses?.[charState.dress] || charState.dress || standSpec?.defaultDress || "";

@@ -8,6 +8,7 @@ Strictly blocks `metadata_only` assets with PreviewBlockedError (HTTP 422).
 from __future__ import annotations
 
 import atexit
+import base64
 import hashlib
 import io
 import json
@@ -26,6 +27,7 @@ from typing import Any
 
 from PIL import Image
 
+from .asset_api import _load_raw_catalog
 from .config import MOD_ROOT, PREVIEW_IPC_DIR, PROJECT_ROOT, UTF8_BOM
 from .official_assets import (
     get_cfu_path,
@@ -44,12 +46,19 @@ REQUEST_FILE = "request.json"
 RESPONSE_FILE = "response.json"
 HEARTBEAT_MAX_AGE_SEC = 10.0
 DEFAULT_TIMEOUT_SEC = 12.0
-MAX_CACHED_FRAMES = 256
+MAX_CACHED_FRAMES = 1024
+_STATUS_CACHE_TTL_SEC = 1.0
 
 _ipc_lock = threading.Lock()
 _boot_lock = threading.Lock()
+_waiters_lock = threading.Lock()
+_interactive_waiters = 0
+_prewarm_started = False
+_prewarm_stop = threading.Event()
+_status_cache: tuple[float, dict[str, Any]] | None = None
 _frame_cache: OrderedDict[str, tuple[bytes, str]] = OrderedDict()
 _image_key_cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
+_thumb_cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
 _stage_key_cache: OrderedDict[str, tuple[str, int, int]] = OrderedDict()
 _boot_state: dict[str, Any] = {
     "state": "offline",   # offline | starting | online | waiting_game | game_running_no_bridge | unavailable | error
@@ -114,7 +123,21 @@ def _write_request(payload: dict[str, Any]) -> None:
     os.replace(tmp_path, req_path)
 
 
-def get_bridge_status() -> dict[str, Any]:
+def _effective_pimg_diff(storage_path: str, requested_diff: str = "") -> str:
+    """Return explicit diff if given; default *_censored.pimg to 'Aa' so full CG base renders instead of floating patch."""
+    req = str(requested_diff or "").strip()
+    if req:
+        return req
+    if str(storage_path or "").lower().endswith("_censored.pimg"):
+        return "Aa"
+    return ""
+
+
+def get_bridge_status(force: bool = False) -> dict[str, Any]:
+    global _status_cache
+    now_m = time.monotonic()
+    if not force and _status_cache is not None and (now_m - _status_cache[0]) < _STATUS_CACHE_TTL_SEC:
+        return dict(_status_cache[1])
     st_path = PREVIEW_IPC_DIR / STATUS_FILE
     data = None
     age = 999.0
@@ -131,7 +154,7 @@ def get_bridge_status() -> dict[str, Any]:
         if attempt < 3:
             time.sleep(0.03)
     if st_path.exists() and data and age <= HEARTBEAT_MAX_AGE_SEC and data.get("alive"):
-        return {
+        res = {
             "online": True,
             "state": "online",
             "mode": str(data.get("mode") or "standalone"),
@@ -141,9 +164,13 @@ def get_bridge_status() -> dict[str, Any]:
             "engineVersion": data.get("engineVersion", ""),
             "resolution": data.get("resolution", ""),
             "stageCapable": bool(data.get("stageCapable")),
+            "batchCapable": bool(data.get("batchCapable")),
             "reqCount": data.get("reqCount", 0),
             "audio": data.get("audio"),
         }
+        _status_cache = (now_m, res)
+        return dict(res)
+    _status_cache = None
     game_running = is_game_process_running()
     if not st_path.exists() or not data:
         return {
@@ -356,36 +383,52 @@ def get_boot_state() -> dict[str, Any]:
     }
 
 
-def _send_and_wait(payload: dict[str, Any], timeout_sec: float = DEFAULT_TIMEOUT_SEC) -> dict[str, Any]:
+def _send_and_wait(payload: dict[str, Any], timeout_sec: float = DEFAULT_TIMEOUT_SEC, priority: bool = True) -> dict[str, Any]:
+    global _interactive_waiters, _status_cache
     req_id = uuid.uuid4().hex[:12]
     payload = {**payload, "reqId": req_id}
     resp_path = PREVIEW_IPC_DIR / RESPONSE_FILE
 
-    with _ipc_lock:
-        if resp_path.exists():
-            try:
-                resp_path.unlink()
-            except OSError:
-                pass
-        _write_request(payload)
+    if priority:
+        with _waiters_lock:
+            _interactive_waiters += 1
+    try:
+        while not priority:
+            with _waiters_lock:
+                if _interactive_waiters == 0:
+                    break
+            time.sleep(0.02)
 
-        deadline = time.time() + timeout_sec
-        while time.time() < deadline:
-            data = _read_bridge_json(resp_path)
-            if data and str(data.get("reqId")) == req_id:
+        with _ipc_lock:
+            if resp_path.exists():
                 try:
                     resp_path.unlink()
                 except OSError:
                     pass
-                return data
-            time.sleep(0.05)
+            _write_request(payload)
 
+            deadline = time.time() + timeout_sec
+            while time.time() < deadline:
+                data = _read_bridge_json(resp_path)
+                if data and str(data.get("reqId")) == req_id:
+                    try:
+                        resp_path.unlink()
+                    except OSError:
+                        pass
+                    return data
+                time.sleep(0.005)
+    finally:
+        if priority:
+            with _waiters_lock:
+                _interactive_waiters = max(0, _interactive_waiters - 1)
+
+    _status_cache = None
     return {"ok": False, "code": "BRIDGE_TIMEOUT", "error": f"等待 KiriKiriZ 预览桥接响应超时 ({timeout_sec}s)"}
 
 
-def _cache_frame(png_bytes: bytes) -> str:
+def _cache_frame(img_bytes: bytes, mime: str = "image/png") -> str:
     token = uuid.uuid4().hex
-    _frame_cache[token] = (png_bytes, "image/png")
+    _frame_cache[token] = (img_bytes, mime)
     _frame_cache.move_to_end(token)
     while len(_frame_cache) > MAX_CACHED_FRAMES:
         _frame_cache.popitem(last=False)
@@ -420,8 +463,8 @@ def _decode_bmp32_rgba(bmp_bytes: bytes) -> Image.Image | None:
     return img
 
 
-def _convert_ephemeral_bmp_to_png(bmp_path: Path) -> tuple[bytes, int, int, bool, float]:
-    """Read temp BMP written by KiriKiriZ, preserve real 32-bit alpha, encode PNG bytes, delete temp BMP."""
+def _convert_ephemeral_bmp_to_png(bmp_path: Path, prefer_jpeg: bool = False) -> tuple[bytes, int, int, bool, float, str]:
+    """Read temp BMP written by KiriKiriZ, encode PNG (or fast JPEG for opaque thumbs), ALWAYS delete temp BMP."""
     try:
         raw_bytes = bmp_path.read_bytes()
         decoded_32 = _decode_bmp32_rgba(raw_bytes)
@@ -447,8 +490,12 @@ def _convert_ephemeral_bmp_to_png(bmp_path: Path) -> tuple[bytes, int, int, bool
                 else:
                     out_img = img.convert("RGB")
         buf = io.BytesIO()
-        out_img.save(buf, format="PNG", optimize=False)
-        return buf.getvalue(), out_img.width, out_img.height, has_alpha, transparent_ratio
+        if prefer_jpeg and not has_alpha:
+            rgb_img = out_img.convert("RGB") if out_img.mode != "RGB" else out_img
+            rgb_img.save(buf, format="JPEG", quality=82, optimize=False)
+            return buf.getvalue(), out_img.width, out_img.height, False, 0.0, "image/jpeg"
+        out_img.save(buf, format="PNG", compress_level=1, optimize=False)
+        return buf.getvalue(), out_img.width, out_img.height, has_alpha, transparent_ratio, "image/png"
     finally:
         # ALWAYS delete ephemeral BMP so official assets never linger on disk
         try:
@@ -458,10 +505,54 @@ def _convert_ephemeral_bmp_to_png(bmp_path: Path) -> tuple[bytes, int, int, bool
             pass
 
 
+def _crop_ephemeral_sheet_to_jpegs(
+    sheet_path: Path,
+    results: list[dict[str, Any]],
+    cell_w: int,
+    cell_h: int,
+) -> dict[str, tuple[bytes, int, int, int, int]]:
+    """Open ephemeral contact sheet BMP once, crop JPEG cells in memory, ALWAYS delete temp sheet BMP."""
+    out: dict[str, tuple[bytes, int, int, int, int]] = {}
+    try:
+        raw_bytes = sheet_path.read_bytes()
+        decoded_32 = _decode_bmp32_rgba(raw_bytes)
+        if decoded_32 is not None:
+            sheet_img = decoded_32.convert("RGB")
+        else:
+            with Image.open(io.BytesIO(raw_bytes)) as img:
+                sheet_img = img.convert("RGB")
+        for r in results:
+            if not isinstance(r, dict) or not r.get("ok"):
+                continue
+            aid = str(r.get("id") or "")
+            if not aid:
+                continue
+            col = int(r.get("col") or 0)
+            row = int(r.get("row") or 0)
+            x0 = col * cell_w
+            y0 = row * cell_h
+            x1 = min(sheet_img.width, x0 + cell_w)
+            y1 = min(sheet_img.height, y0 + cell_h)
+            if x1 <= x0 or y1 <= y0:
+                continue
+            cell = sheet_img.crop((x0, y0, x1, y1))
+            buf = io.BytesIO()
+            cell.save(buf, format="JPEG", quality=82, optimize=False)
+            out[aid] = (buf.getvalue(), cell.width, cell.height, int(r.get("origW") or cell.width), int(r.get("origH") or cell.height))
+    finally:
+        try:
+            if sheet_path.exists():
+                sheet_path.unlink()
+        except OSError:
+            pass
+    return out
+
+
 def request_image_preview(
     asset: dict[str, Any],
     options: dict[str, Any] | None = None,
     official_verified: bool = False,
+    priority: bool = True,
 ) -> dict[str, Any]:
     opts = options or {}
     vs = asset.get("verificationStatus") or "metadata_only"
@@ -485,6 +576,8 @@ def request_image_preview(
             "reason": st["reason"],
         }
 
+    eff_diff = _effective_pimg_diff(str(asset.get("storagePath") or ""), str(opts.get("diff") or ""))
+    prefer_jpeg = bool(opts.get("thumbJpeg"))
     # Bridge is ONLINE: unconditionally unlock full read-only access to all official assets!
     cache_key = hashlib.sha1(
         json.dumps(
@@ -492,6 +585,7 @@ def request_image_preview(
                 "id": asset.get("assetId", ""),
                 "path": asset.get("storagePath", ""),
                 "type": asset.get("assetType", ""),
+                "diff": eff_diff,
                 "opts": opts,
             },
             ensure_ascii=False,
@@ -529,15 +623,15 @@ def request_image_preview(
             spec_payload["costume"] = stand_spec.get("defaultDress") or "巫女服"
         if spec_payload["face"] == "all_info_txt":
             spec_payload["face"] = stand_spec.get("defaultFace") or "01"
-        resp = _send_and_wait({"action": "render_stand", "standSpec": spec_payload})
+        resp = _send_and_wait({"action": "render_stand", "standSpec": spec_payload}, priority=priority)
     else:
         resp = _send_and_wait({
             "action": "render_image",
             "storagePath": asset.get("storagePath", ""),
-            "diff": str(opts.get("diff") or ""),
+            "diff": eff_diff,
             "maxW": int(opts.get("maxW") or 1280),
             "maxH": int(opts.get("maxH") or 720),
-        })
+        }, priority=priority)
 
     if not resp.get("ok"):
         return {
@@ -558,8 +652,8 @@ def request_image_preview(
             "reason": "KiriKiriZ 未生成临时预览帧。",
         }
 
-    png_bytes, w, h, has_alpha, trans_ratio = _convert_ephemeral_bmp_to_png(bmp_path)
-    token = _cache_frame(png_bytes)
+    img_bytes, w, h, has_alpha, trans_ratio, mime = _convert_ephemeral_bmp_to_png(bmp_path, prefer_jpeg=prefer_jpeg)
+    token = _cache_frame(img_bytes, mime=mime)
     out = {
         "ok": True,
         "bridgeOnline": True,
@@ -581,6 +675,205 @@ def request_image_preview(
     return out
 
 
+def _store_thumb_cache(cache_key: str, entry: dict[str, Any]) -> None:
+    _thumb_cache[cache_key] = entry
+    _thumb_cache.move_to_end(cache_key)
+    while len(_thumb_cache) > MAX_CACHED_FRAMES:
+        _thumb_cache.popitem(last=False)
+
+
+def request_thumbnails_batch(
+    assets: list[dict[str, Any]],
+    max_w: int = 240,
+    max_h: int = 135,
+    story_id: str = "",
+    interactive: bool = True,
+) -> dict[str, Any]:
+    """Batch-render official image thumbnails via contact sheet (when batchCapable) or fast single-load fallback."""
+    t0 = time.perf_counter()
+    st = get_bridge_status()
+    if not st.get("online"):
+        return {
+            "ok": False,
+            "bridgeOnline": False,
+            "code": "BRIDGE_OFFLINE",
+            "reason": st.get("reason", "KiriKiriZ 预览桥接未启动。"),
+            "items": {},
+        }
+
+    cw = max(64, min(480, int(max_w or 240)))
+    ch = max(36, min(270, int(max_h or 135)))
+    items_out: dict[str, Any] = {}
+    sheet_misses: list[dict[str, Any]] = []
+    single_misses: list[dict[str, Any]] = []
+    cache_hits = 0
+    rendered = 0
+    batch_mode = "sheet" if st.get("batchCapable") else "single_fallback"
+
+    for asset in assets:
+        if not isinstance(asset, dict):
+            continue
+        aid = str(asset.get("assetId") or "")
+        atype = str(asset.get("assetType") or "")
+        if not aid or atype not in ("background", "cg", "character_stand"):
+            continue
+        tkey = f"{aid}|{cw}|{ch}"
+        cached = _thumb_cache.get(tkey)
+        if cached and get_frame_bytes(str(cached.get("token") or "")) is not None:
+            _thumb_cache.move_to_end(tkey)
+            items_out[aid] = {**cached, "cached": True}
+            cache_hits += 1
+            continue
+        if atype in ("background", "cg") and st.get("batchCapable"):
+            sheet_misses.append(asset)
+        else:
+            single_misses.append(asset)
+
+    # Render background/CG misses using single contact-sheet IPC per chunk of 12
+    for i in range(0, len(sheet_misses), 12):
+        if _prewarm_stop.is_set() and not interactive:
+            break
+        chunk = sheet_misses[i:i + 12]
+        req_items = [
+            {
+                "id": str(a.get("assetId") or ""),
+                "storagePath": str(a.get("storagePath") or ""),
+                "diff": _effective_pimg_diff(str(a.get("storagePath") or ""), ""),
+            }
+            for a in chunk
+        ]
+        resp = _send_and_wait(
+            {
+                "action": "render_thumb_sheet",
+                "items": req_items,
+                "cellW": cw,
+                "cellH": ch,
+                "cols": 4,
+            },
+            timeout_sec=20.0,
+            priority=interactive,
+        )
+        if resp.get("ok") and resp.get("sheetFile"):
+            sheet_path = Path(str(resp["sheetFile"]))
+            if sheet_path.exists():
+                cropped = _crop_ephemeral_sheet_to_jpegs(
+                    sheet_path,
+                    resp.get("results") if isinstance(resp.get("results"), list) else [],
+                    int(resp.get("cellW") or cw),
+                    int(resp.get("cellH") or ch),
+                )
+                for a in chunk:
+                    aid = str(a.get("assetId") or "")
+                    cell_data = cropped.get(aid)
+                    if not cell_data:
+                        continue
+                    jpg_bytes, w, h, ow, oh = cell_data
+                    tok = _cache_frame(jpg_bytes, mime="image/jpeg")
+                    durl = "data:image/jpeg;base64," + base64.b64encode(jpg_bytes).decode("ascii")
+                    entry = {
+                        "ok": True,
+                        "token": tok,
+                        "url": f"/api/assets/preview/frame/{tok}",
+                        "dataUrl": durl,
+                        "width": w,
+                        "height": h,
+                        "origWidth": ow,
+                        "origHeight": oh,
+                        "hasAlpha": False,
+                    }
+                    _store_thumb_cache(f"{aid}|{cw}|{ch}", entry)
+                    items_out[aid] = {**entry, "cached": False}
+                    rendered += 1
+        else:
+            single_misses.extend(chunk)
+
+    for a in single_misses:
+        if _prewarm_stop.is_set() and not interactive:
+            break
+        aid = str(a.get("assetId") or "")
+        atype = str(a.get("assetType") or "")
+        res = request_image_preview(
+            a,
+            options={"maxW": cw, "maxH": ch, "thumbJpeg": (atype != "character_stand")},
+            official_verified=True,
+            priority=interactive,
+        )
+        if res.get("ok") and res.get("token"):
+            frame = get_frame_bytes(str(res["token"]))
+            durl = ""
+            if frame is not None:
+                raw_b, mime = frame
+                durl = f"data:{mime};base64," + base64.b64encode(raw_b).decode("ascii")
+            entry = {
+                "ok": True,
+                "token": res["token"],
+                "url": res["url"],
+                "dataUrl": durl,
+                "width": res.get("width", cw),
+                "height": res.get("height", ch),
+                "origWidth": res.get("origWidth", cw),
+                "origHeight": res.get("origHeight", ch),
+                "hasAlpha": bool(res.get("hasAlpha")),
+            }
+            _store_thumb_cache(f"{aid}|{cw}|{ch}", entry)
+            items_out[aid] = {**entry, "cached": bool(res.get("cached"))}
+            if not res.get("cached"):
+                rendered += 1
+
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+    return {
+        "ok": True,
+        "bridgeOnline": True,
+        "batchMode": batch_mode,
+        "elapsedMs": elapsed_ms,
+        "cacheHits": cache_hits,
+        "rendered": rendered,
+        "items": items_out,
+    }
+
+
+def _prewarm_loop() -> None:
+    """Silently warm CG + background thumbnails into RAM once bridge connects, yielding to interactive UI requests."""
+    while not _prewarm_stop.is_set():
+        st = get_bridge_status()
+        if st.get("online"):
+            break
+        _prewarm_stop.wait(1.5)
+    if _prewarm_stop.is_set():
+        return
+    try:
+        cat = _load_raw_catalog()
+        all_assets = cat.get("assets", [])
+        cgs = [a for a in all_assets if a.get("assetType") == "cg"]
+        bgs = [a for a in all_assets if a.get("assetType") == "background"]
+        ordered = cgs + bgs
+        for i in range(0, len(ordered), 6):
+            if _prewarm_stop.is_set():
+                return
+            if not get_bridge_status().get("online"):
+                return
+            chunk = ordered[i:i + 6]
+            request_thumbnails_batch(chunk, max_w=240, max_h=135, interactive=False)
+            _prewarm_stop.wait(0.05)
+    except Exception:
+        pass
+
+
+def start_background_prewarm() -> None:
+    """Start the idempotent background thumbnail pre-warmer (only called from server.py main())."""
+    global _prewarm_started
+    if _prewarm_started:
+        return
+    _prewarm_started = True
+    _prewarm_stop.clear()
+    t = threading.Thread(target=_prewarm_loop, name="scm-thumb-prewarm", daemon=True)
+    t.start()
+
+
+def stop_background_prewarm() -> None:
+    _prewarm_stop.set()
+
+
 def request_stage_preview(stage_payload: dict[str, Any]) -> dict[str, Any]:
     """Render a full 16:9 authentic KiriKiriZ stage frame (background + stands + official UI + font)."""
     st = get_bridge_status()
@@ -600,7 +893,15 @@ def request_stage_preview(stage_payload: dict[str, Any]) -> dict[str, Any]:
             "reason": "当前运行的渲染桥接版本较旧，不支持整帧实机渲染。",
         }
 
-    norm_json = json.dumps(stage_payload, ensure_ascii=False, sort_keys=True)
+    # Ensure *_censored.pimg scenes also pass default diff='Aa' in stage render
+    eff_stage = dict(stage_payload)
+    sc = eff_stage.get("scene")
+    if isinstance(sc, dict) and sc.get("src"):
+        eff_diff = _effective_pimg_diff(str(sc.get("src") or ""), str(sc.get("diff") or ""))
+        if eff_diff != str(sc.get("diff") or ""):
+            eff_stage["scene"] = {**sc, "diff": eff_diff}
+
+    norm_json = json.dumps(eff_stage, ensure_ascii=False, sort_keys=True)
     cache_key = hashlib.sha1(norm_json.encode("utf-8")).hexdigest()
     cached = _stage_key_cache.get(cache_key)
     if cached:
@@ -618,7 +919,7 @@ def request_stage_preview(stage_payload: dict[str, Any]) -> dict[str, Any]:
                 "engine": "KiriKiriZ",
             }
 
-    resp = _send_and_wait({"action": "render_stage", "stage": stage_payload}, timeout_sec=15.0)
+    resp = _send_and_wait({"action": "render_stage", "stage": eff_stage}, timeout_sec=15.0)
     if not resp.get("ok"):
         return {
             "ok": False,
@@ -636,8 +937,8 @@ def request_stage_preview(stage_payload: dict[str, Any]) -> dict[str, Any]:
             "reason": "KiriKiriZ 未生成临时整帧 BMP。",
         }
 
-    png_bytes, w, h, _has_alpha, _ratio = _convert_ephemeral_bmp_to_png(bmp_path)
-    token = _cache_frame(png_bytes)
+    png_bytes, w, h, _has_alpha, _ratio, mime = _convert_ephemeral_bmp_to_png(bmp_path, prefer_jpeg=False)
+    token = _cache_frame(png_bytes, mime=mime)
     _stage_key_cache[cache_key] = (token, w, h)
     _stage_key_cache.move_to_end(cache_key)
     while len(_stage_key_cache) > MAX_CACHED_FRAMES:
@@ -716,8 +1017,9 @@ def request_audio_preview(
 
 
 def shutdown_bridge() -> dict[str, Any]:
-    global _we_started_bridge
-    st = get_bridge_status()
+    global _we_started_bridge, _status_cache
+    _status_cache = None
+    st = get_bridge_status(force=True)
     if not st["online"]:
         if not _boot_state["cfuRestored"]:
             _restore_normal_cfu()

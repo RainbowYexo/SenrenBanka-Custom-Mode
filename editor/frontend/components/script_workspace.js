@@ -129,6 +129,7 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
     onAdvance: () => {
       const len = store.state.story?.script?.length || 0;
       const next = Math.min(len - 1, (store.state.selectedIndex ?? 0) + 1);
+      store.setPreviewProgress(next);
       focusNode(next);
     },
     onSelectChoice: (oi) => {
@@ -136,18 +137,26 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
       const target = node?.options?.[oi]?.target;
       if (target) jumpToLabel(target);
     },
-    onRestart: () => focusNode(0),
+    onRestart: () => {
+      store.setPreviewProgress(0);
+      focusNode(0);
+    },
   }, store);
   const pipRenderer = createPreviewRenderer(pipStageHost, bridge, {
     onAdvance: () => {
       const len = store.state.story?.script?.length || 0;
-      focusNode(Math.min(len - 1, (store.state.selectedIndex ?? 0) + 1));
+      const next = Math.min(len - 1, (store.state.selectedIndex ?? 0) + 1);
+      store.setPreviewProgress(next);
+      focusNode(next);
     },
     onSelectChoice: (oi) => {
       const target = store.getSelectedNode()?.options?.[oi]?.target;
       if (target) jumpToLabel(target);
     },
-    onRestart: () => focusNode(0),
+    onRestart: () => {
+      store.setPreviewProgress(0);
+      focusNode(0);
+    },
   }, store);
 
   let outlineSearch = "";
@@ -157,6 +166,24 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
   let isComposingIme = false;
   let tabMenuTargetIdx = null;
   let dragFromIdx = null;
+  let editingProseIdx = null;
+  let editingProseOriginal = "";
+  let proseEditFinished = false;
+
+  function getProgressIndex() {
+    const dbg = store.state.activeDebugIndex;
+    if (typeof dbg === "number" && dbg >= 0) return dbg;
+    const prog = store.state.previewProgressIndex;
+    return typeof prog === "number" && prog >= 0 ? prog : 0;
+  }
+
+  function getProseEditableField(node) {
+    if (!node) return null;
+    if (node.type === "say" || node.type === "narrate") return "text";
+    if (node.type === "label") return "name";
+    if (node.type === "end") return "title";
+    return null;
+  }
 
   makeResizer(rootEl.querySelector("#sw-resizer-left"), () => outlineEl.offsetWidth, (w) => {
     outlineEl.style.width = `${w}px`;
@@ -588,6 +615,7 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
   function renderCardHtml(node, idx, prevNode, st) {
     const meta = NODE_TYPE_META[node.type] || { label: node.type, color: "#888" };
     const isSel = st.selectedIndex === idx;
+    const isProg = getProgressIndex() === idx;
     const hasBp = store.hasBreakpoint(idx);
     const isDbg = st.activeDebugIndex === idx;
     const isCont = node.type === "say" && prevNode?.type === "say" && prevNode.charId && prevNode.charId === node.charId;
@@ -595,6 +623,7 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
     const cls = [
       "lg-block-row",
       isSel ? "selected" : "",
+      isProg ? "is-progress" : "",
       hasBp ? "has-bp" : "",
       isDbg ? "is-debug-active" : "",
       node.type === "say" ? "is-say" : "",
@@ -821,22 +850,151 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
     }
 
     if (vm === "prose") {
+      const prevScrollTop = blockScrollEl.scrollTop;
+      const selIdx = st.selectedIndex ?? 0;
+      const progIdx = getProgressIndex();
+
+      const buildProseRowHtml = (n, i) => {
+        const isSel = selIdx === i;
+        const isProg = progIdx === i;
+        const editableField = getProseEditableField(n);
+        const isEditing = editingProseIdx === i && Boolean(editableField);
+        const rowCls = [
+          n.type === "label" ? "lg-prose-label" : "lg-prose-line",
+          isSel ? "selected" : "",
+          isProg ? "is-progress" : "",
+          editableField ? "is-editable" : "",
+          isEditing ? "is-editing" : "",
+        ].filter(Boolean).join(" ");
+        const badges = `<span class="lg-prose-badges">${isSel ? '<span class="lg-prose-badge-sel">选中</span>' : ""}${isProg ? '<span class="lg-prose-badge-prog">进行到</span>' : ""}</span>`;
+        const num = `<span class="lg-prose-num">#${i + 1}</span>`;
+        const tip = editableField ? ' title="单击选中 · 双击直接编辑"' : ' title="单击选中"';
+
+        if (isEditing) {
+          const val = String(n[editableField] ?? "");
+          const prefix = n.type === "say"
+            ? `<strong class="lg-prose-speaker">【${esc(n.speaker || n.charId || "未命名角色")}】</strong>`
+            : n.type === "label"
+              ? `<span class="lg-prose-prefix">*</span>`
+              : n.type === "end"
+                ? `<span class="lg-prose-prefix" style="color:var(--err);">结局：</span>`
+                : "";
+          return `<div class="${rowCls}" data-prose-idx="${i}">${num}${prefix}<textarea class="lg-prose-edit-ta" data-prose-edit-idx="${i}" data-prose-field="${editableField}" rows="${n.type === "label" || n.type === "end" ? 1 : 2}">${esc(val)}</textarea>${badges}</div>`;
+        }
+
+        if (n.type === "label") return `<div class="${rowCls}" data-prose-idx="${i}"${tip}>${num}*${esc(n.name || "")}${badges}</div>`;
+        if (n.type === "say") return `<div class="${rowCls}" data-prose-idx="${i}"${tip}>${num}<strong class="lg-prose-speaker">【${esc(n.speaker || n.charId || "未命名角色")}】</strong><span class="lg-prose-text">${esc(n.text || "")}</span>${badges}</div>`;
+        if (n.type === "narrate") return `<div class="${rowCls}" data-prose-idx="${i}"${tip}>${num}<span class="lg-prose-text">${esc(n.text || "")}</span>${badges}</div>`;
+        if (n.type === "choice") return `<div class="${rowCls}" data-prose-idx="${i}"${tip}>${num}<span class="lg-prose-directive">选项：${(n.options || []).map((o) => esc(o.text)).join(" / ")}</span>${badges}</div>`;
+        if (n.type === "end") return `<div class="${rowCls}" data-prose-idx="${i}"${tip}>${num}<span class="lg-prose-directive" style="color:var(--err);">结局：${esc(n.title || n.endingId || "")}</span>${badges}</div>`;
+        return `<div class="${rowCls}" data-prose-idx="${i}"${tip}>${num}<span class="lg-prose-directive">[${esc(n.type)}] ${esc(n.src || n.effect || n.expression || n.var || n.target || "")}</span>${badges}</div>`;
+      };
+
       blockScrollEl.innerHTML = `
         <div class="lg-prose-paper">
           <div class="lg-prose-title">${esc(st.story.title || st.storyId)}</div>
-          ${script.map((n, i) => {
-            if (n.type === "label") return `<div class="lg-prose-label" data-prose-idx="${i}">*${esc(n.name)}</div>`;
-            if (n.type === "say") return `<div class="lg-prose-line ${st.selectedIndex === i ? "selected" : ""}" data-prose-idx="${i}"><strong>【${esc(n.speaker || n.charId)}】</strong>${esc(n.text || "")}</div>`;
-            if (n.type === "narrate") return `<div class="lg-prose-line ${st.selectedIndex === i ? "selected" : ""}" data-prose-idx="${i}">${esc(n.text || "")}</div>`;
-            if (n.type === "choice") return `<div class="lg-prose-line ${st.selectedIndex === i ? "selected" : ""}" data-prose-idx="${i}"><span class="lg-prose-directive">选项：${(n.options || []).map((o) => esc(o.text)).join(" / ")}</span></div>`;
-            if (n.type === "end") return `<div class="lg-prose-line ${st.selectedIndex === i ? "selected" : ""}" data-prose-idx="${i}"><span class="lg-prose-directive" style="color:var(--err);">结局：${esc(n.title || n.endingId)}</span></div>`;
-            return `<div class="lg-prose-line" data-prose-idx="${i}"><span class="lg-prose-directive">[${esc(n.type)}] ${esc(n.src || n.effect || n.expression || n.var || n.target || "")}</span></div>`;
-          }).join("")}
+          <div class="lg-prose-legend">
+            <span class="lg-prose-legend-item"><i class="lg-prose-swatch sel"></i>选中块 #<span id="lg-prose-sel-num">${selIdx + 1}</span></span>
+            <span class="lg-prose-legend-item"><i class="lg-prose-swatch prog"></i>进行到 #<span id="lg-prose-prog-num">${progIdx + 1}</span></span>
+            <span class="lg-prose-legend-hint">双击对白/旁白/标签/结局块直接编辑（Enter 保存，Shift+Enter 换行，Esc 取消）</span>
+          </div>
+          ${script.map((n, i) => buildProseRowHtml(n, i)).join("")}
         </div>
       `;
+      blockScrollEl.scrollTop = prevScrollTop;
+
+      const finishProseEdit = (commit, idx, field) => {
+        if (proseEditFinished || editingProseIdx !== idx) return;
+        proseEditFinished = true;
+        if (!commit) {
+          store.updateNode(idx, (node) => { node[field] = editingProseOriginal; }, "inlineEdit", `prose:${idx}`, "取消编辑");
+          const inspEl = document.querySelector(`#lg-drawer-body [data-prop="${field}"]`);
+          if (inspEl && store.state.selectedIndex === idx) inspEl.value = editingProseOriginal;
+          schedulePreviewRender(false);
+        } else {
+          const ta = blockScrollEl.querySelector(`textarea[data-prose-edit-idx="${idx}"]`);
+          if (ta) {
+            const val = ta.value;
+            store.updateNode(idx, (node) => { node[field] = val; }, "inlineEdit", `prose:${idx}`, "编辑稿纸");
+            const inspEl = document.querySelector(`#lg-drawer-body [data-prop="${field}"]`);
+            if (inspEl && store.state.selectedIndex === idx) inspEl.value = val;
+            schedulePreviewRender(false);
+          }
+        }
+        editingProseIdx = null;
+        editingProseOriginal = "";
+        isComposingIme = false;
+        renderBlockArea();
+      };
+
       blockScrollEl.querySelectorAll("[data-prose-idx]").forEach((el) => {
-        el.addEventListener("click", () => focusNode(Number(el.dataset.proseIdx), false));
+        const idx = Number(el.dataset.proseIdx);
+        el.addEventListener("click", (e) => {
+          if (e.target.closest("textarea.lg-prose-edit-ta")) return;
+          focusNode(idx, false);
+        });
+        el.addEventListener("dblclick", (e) => {
+          if (e.target.closest("textarea.lg-prose-edit-ta")) return;
+          const node = store.state.story?.script?.[idx];
+          const field = getProseEditableField(node);
+          if (!field) return;
+          e.preventDefault();
+          if (editingProseIdx !== null && editingProseIdx !== idx) {
+            const prevField = getProseEditableField(store.state.story?.script?.[editingProseIdx]);
+            if (prevField) finishProseEdit(true, editingProseIdx, prevField);
+          }
+          editingProseIdx = idx;
+          editingProseOriginal = String(node[field] ?? "");
+          proseEditFinished = false;
+          store.selectNode(idx, "selection");
+          renderBlockArea();
+        });
       });
+
+      const activeTa = blockScrollEl.querySelector(`textarea[data-prose-edit-idx="${editingProseIdx}"]`);
+      if (activeTa) {
+        const idx = Number(activeTa.dataset.proseEditIdx);
+        const field = activeTa.dataset.proseField;
+        autoResizeTextarea(activeTa);
+        activeTa.focus();
+        const endPos = activeTa.value.length;
+        activeTa.setSelectionRange(endPos, endPos);
+
+        const applyLive = () => {
+          autoResizeTextarea(activeTa);
+          store.updateNode(idx, (node) => { node[field] = activeTa.value; }, "inlineEdit", `prose:${idx}`, "编辑稿纸");
+          const inspEl = document.querySelector(`#lg-drawer-body [data-prop="${field}"]`);
+          if (inspEl && inspEl !== activeTa && store.state.selectedIndex === idx) inspEl.value = activeTa.value;
+          schedulePreviewRender(false);
+        };
+
+        activeTa.addEventListener("compositionstart", () => { isComposingIme = true; });
+        activeTa.addEventListener("compositionend", () => {
+          isComposingIme = false;
+          applyLive();
+        });
+        activeTa.addEventListener("input", () => {
+          if (isComposingIme) {
+            autoResizeTextarea(activeTa);
+            return;
+          }
+          applyLive();
+        });
+        activeTa.addEventListener("keydown", (e) => {
+          if (e.isComposing || isComposingIme) return;
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            finishProseEdit(true, idx, field);
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            finishProseEdit(false, idx, field);
+          }
+        });
+        activeTa.addEventListener("blur", () => {
+          finishProseEdit(true, idx, field);
+        });
+      }
+
       nextFlowEl.innerHTML = "";
       return;
     }
@@ -1052,17 +1210,32 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
   function renderScrubber() {
     const len = store.state.story?.script?.length || 0;
     const cur = store.state.selectedIndex ?? 0;
+    const progIdx = getProgressIndex();
     if (len === 0) {
       scrubberEl.innerHTML = "";
       return;
     }
     scrubberEl.innerHTML = `
       <span>OP</span>
+      <button id="sw-op-adv" class="btn btn-xs" title="推进到下一块并更新进行到进度">▶</button>
       <input id="sw-op-range" type="range" min="0" max="${len - 1}" value="${cur}" />
       <span>${cur + 1}/${len}</span>
+      <button id="sw-op-set-prog" class="btn btn-xs" title="将当前选中块设为“进行到”进度">📍 进度 #${progIdx + 1}</button>
     `;
     scrubberEl.querySelector("#sw-op-range")?.addEventListener("input", (e) => {
-      focusNode(Number(e.target.value), true);
+      const val = Number(e.target.value);
+      store.setPreviewProgress(val);
+      focusNode(val, true);
+    });
+    scrubberEl.querySelector("#sw-op-adv")?.addEventListener("click", () => {
+      const next = Math.min(len - 1, getProgressIndex() + 1);
+      store.setPreviewProgress(next);
+      focusNode(next, true);
+    });
+    scrubberEl.querySelector("#sw-op-set-prog")?.addEventListener("click", () => {
+      const sel = store.state.selectedIndex ?? 0;
+      store.setPreviewProgress(sel);
+      actions.toast(`已将进行到进度设为 #${sel + 1}`, "info");
     });
   }
 
@@ -1174,9 +1347,39 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
     schedulePreviewRender(forceImmediate);
   }
 
+  function updateHighlightClassesInPlace() {
+    const selIdx = store.state.selectedIndex;
+    const progIdx = getProgressIndex();
+    blockScrollEl.querySelectorAll(".lg-block-row").forEach((el) => {
+      const idx = Number(el.dataset.blockIdx);
+      el.classList.toggle("selected", idx === selIdx);
+      el.classList.toggle("is-progress", idx === progIdx);
+    });
+    blockScrollEl.querySelectorAll("[data-prose-idx]").forEach((el) => {
+      const idx = Number(el.dataset.proseIdx);
+      const isSel = idx === selIdx;
+      const isProg = idx === progIdx;
+      el.classList.toggle("selected", isSel);
+      el.classList.toggle("is-progress", isProg);
+      const badgesEl = el.querySelector(".lg-prose-badges");
+      if (badgesEl) {
+        badgesEl.innerHTML = `${isSel ? '<span class="lg-prose-badge-sel">选中</span>' : ""}${isProg ? '<span class="lg-prose-badge-prog">进行到</span>' : ""}`;
+      }
+    });
+    const selNumEl = blockScrollEl.querySelector("#lg-prose-sel-num");
+    if (selNumEl) selNumEl.textContent = String((selIdx ?? 0) + 1);
+    const progNumEl = blockScrollEl.querySelector("#lg-prose-prog-num");
+    if (progNumEl) progNumEl.textContent = String(progIdx + 1);
+  }
+
   store.subscribe((_s, reason) => {
-    if (reason === "layoutDrag" || reason === "viewportPan" || reason === "catalog" || reason === "customAssets" || reason === "assets" || reason === "favorites" || reason === "recent") return;
+    if (reason === "layoutDrag" || reason === "viewportPan" || reason === "catalog" || reason === "assets" || reason === "favorites" || reason === "recent") return;
     if (reason === "inlineEdit") return;
+    if (reason === "customAssets" || reason === "storyMeta") {
+      if (!outlineEl.contains(document.activeElement)) renderOutline();
+      schedulePreviewRender(false);
+      return;
+    }
     if (reason === "nodeEdit") {
       // Lightweight sync: never clobber focused inspector input!
       const idx = store.state.selectedIndex;
@@ -1194,6 +1397,18 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
             sp.textContent = curNode.speaker || curNode.charId || "未命名角色";
           }
         }
+        const proseRow = blockScrollEl.querySelector(`[data-prose-idx="${idx}"]`);
+        if (proseRow && editingProseIdx !== idx) {
+          if (curNode.type === "say") {
+            const sp = proseRow.querySelector(".lg-prose-speaker");
+            if (sp) sp.textContent = `【${curNode.speaker || curNode.charId || "未命名角色"}】`;
+            const tx = proseRow.querySelector(".lg-prose-text");
+            if (tx) tx.textContent = curNode.text || "";
+          } else if (curNode.type === "narrate") {
+            const tx = proseRow.querySelector(".lg-prose-text");
+            if (tx) tx.textContent = curNode.text || "";
+          }
+        }
       }
       schedulePreviewRender(false);
       return;
@@ -1207,16 +1422,21 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
       renderPreviewTools();
       return;
     }
+    if (reason === "progressChange") {
+      updateHighlightClassesInPlace();
+      renderScrubber();
+      return;
+    }
     if (reason === "selection") {
       // Update highlight in place without losing textarea focus if same card click
-      blockScrollEl.querySelectorAll(".lg-block-row").forEach((el) => {
-        el.classList.toggle("selected", Number(el.dataset.blockIdx) === store.state.selectedIndex);
-      });
+      updateHighlightClassesInPlace();
       renderOutline();
       renderDocBar();
       schedulePreviewRender(false);
       return;
     }
+    editingProseIdx = null;
+    editingProseOriginal = "";
     renderAll(reason === "storyLoaded");
   });
 

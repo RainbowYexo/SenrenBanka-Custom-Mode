@@ -2,6 +2,59 @@
 
 本项目遵循基于阶段迭代的变更记录规范。所有条目均以实际源码、配置与测试日志为依据。
 
+## [Unreleased] - 2026-12-22（自定义素材分区同步与角色服装/拆分管理、检查器同步编辑、纯文本稿纸双击编辑与双色高亮）
+### Added
+- **自定义角色注册与服装/拆分 CRUD**：
+  - `editor/server/asset_api.py` & `editor/server/server.py`：在 `custom_assets_meta.json` 新增 `characters` 注册表；`import_custom_assets()` 导入 `characters` 类图片时自动注册/更新角色与 `dresses[dress][expression]`；`list_custom_characters()` 自动发现 `assets/custom/characters/` 下未关联的图片（如 `pyz.png`）；新增 `GET / POST /api/assets/custom/characters` 与 `DELETE /api/assets/custom/characters/<charId>`；`delete_custom_asset()` 自动清理引用。
+  - `editor/frontend/components/assets_workspace.js`：自定义素材按分类同步合并进对应分区（`资源总览` / `场景 / 背景` / `事件 CG` / `背景音乐` / `音效` / `语音`）并同步更新侧栏计数徽章；`角色` 页签合并自定义角色，提供 `+ 新建` 角色、`服装方案` 增删、`表情 / 差分拆分` 绑定与直传、默认舞台参数（站位/缩放/Z/offsetY）编辑并一键同步至 `story.characters`。
+  - `editor/frontend/js/api.js` / `store.js` / `script_model.js` / `preview/preview_bridge.js` / `preview/preview_renderer.js` / `app.js`：支持 `dresses[dress][expression]` 舞台解析、自定义角色预览与 `previewProgressIndex` 独立进度状态。
+- **检查器全量素材同步与内联自定义角色参数编辑器**：
+  - `editor/frontend/components/property_panel.js`：`charId` 下拉合并剧本/自定义/官方全部角色（带 `[自定义]` / `[原版]` 标识，修复自定义角色如 `pyz` 显示 `(无)`），为背景/立绘/音频/语音路径补充同步 `<datalist>`；新增 `自定义角色参数` 内联编辑区（`+ 新建角色`、参数保存与同步、服装/拆分映射增删改）。
+- **纯文本稿纸双击编辑与双色高亮**：
+  - `editor/frontend/components/script_workspace.js`、`debug_workspace.js` & `editor/frontend/css/editor.css`：在 `纯文本稿纸` 视图支持双击对白/旁白/标签/结局块内联 IME 安全编辑（`Enter` 保存、`Shift+Enter` 换行、`Esc` 取消还原）；**选中块**（天蓝色 `.selected` / `选中` 徽章）与**进行到**进度块（翠绿色 `.is-progress` / `进行到` 徽章）双色独立高亮，顶部附颜色图例，OP 进度条新增 `▶` 推进与 `📍 进度 #N` 按钮；原地切换高亮类不销毁编辑中的文本框。
+- 新增 `editor/tests/test_custom_import_and_perf.py::test_07_custom_character_auto_register_and_costume_crud` 及 `editor/tests/test_letsgal_ui_models.mjs` 自定义角色差分/进度独立追踪测试。
+### Fixed
+- `editor/frontend/components/assets_workspace.js`：点击自定义角色时跳过官方 `/api/assets/characters/<id>` 请求，消除 `404` 报错与错误提示。
+- `editor/frontend/css/editor.css`：为 `.lg-prose-line` 添加 `flex-wrap: wrap` 与响应式内边距，修复较窄视口开启检查器时正文被压窄成单字竖排的布局问题。
+### Tested
+- 自动化测试套件：**77/77 PASS**（Python `47/47 OK` + Node.js `30/30 PASS`）。
+- 交付包自检 `python tools/build_release_package.py --version 0.5.5`：`ok: true`（`104` 文件、`2.369 MB`、`0` 违禁/私密/硬编码路径命中）。
+- 真实浏览器端到端 QA（`http://127.0.0.1:18450/`，`1280×800`，`0` 控制台错误、`0` HTTP ≥ 400）：
+  - `资产 → 角色 → pyz` 自动发现并直出 PNG 预览（`180.6×209.5 px`）、`服装方案` / `表情 / 差分拆分` 完整显示，零 `404` / 错误弹窗；`资源总览=624`、`角色=24`、`场景 / 背景=97`。
+  - `剧本 → 检查器` `charId` 完整列出 `pyz (pyz) [自定义]`、`yoshino`、`murasame` 及官方角色，`自定义角色参数` 内联编辑器正常渲染（切换 `pyz` 时即时出现 `服装 / 拆分映射`）。
+  - `剧本 → 纯文本稿纸` 同时呈现天蓝色 `选中`（`#8`）与翠绿色 `进行到`（`#10`）双色高亮与横排换行；双击 `#8` 打开内联 `textarea` 编辑并按 `Esc` 完整还原，无残留修改。
+
+## [Unreleased] - 2026-12-22（自定义素材规范化导入、官方缩略图批量加速、滚动/顺序稳定修复与 censored CG 修复）
+### Added
+- **规范化自定义素材导入接口与可视化导入 UI**：
+  - `editor/server/config.py`：新增 `CUSTOM_META_PATH`（`editor/data/custom_assets_meta.json`，Git 忽略）、`MAX_CUSTOM_UPLOAD_BYTES = 32 MB`、`MAX_CUSTOM_FILE_BYTES = 20 MB`。
+  - `editor/server/asset_api.py`：新增 7 大标准分类规范（`backgrounds` / `characters` / `cg` / `bgm` / `se` / `voice` / `ui`）、`get_custom_asset_spec()`、文件名净化（防路径穿越/Windows 保留名）、文件头魔数校验、`import_custom_assets()`（原子写入、支持 `rename`/`overwrite`/`reject` 冲突策略、可选 `.webp` 自动转 RGBA `.png`、拒绝 `.mp3` 并给出 OGG 转换建议、侧车元信息存储）、`update_custom_asset_meta()`、`delete_custom_asset()`（保护 `README.md`）。
+  - `editor/server/server.py`：新增 `GET /api/assets/custom/spec`、分类/关键词筛选 `GET /api/assets/custom`、`POST /api/assets/custom/import`（支持 JSON 批量 Base64 与 `application/octet-stream`）、`POST /api/assets/custom/meta`、`DELETE /api/assets/custom/file`。
+  - `SenrenBankaCustomMod/engine/StoryEngine.tjs` & `AssetPreviewBridge.tjs`：自定义路径解析新增 `assets/custom/` 自动回退查找。
+  - `editor/frontend/components/assets_workspace.js` & `editor/frontend/css/editor.css`：上线 **`+ 导入自定义素材`** 可视化拖拽模态框（分类/冲突策略/WebP→PNG 开关/本地缩略图与兼容性徽章/进度条），自定义音频原生 `<audio controls>` 试听、显示名称/标签编辑与二次确认删除；`graph_model.js` 支持按自定义分类智能创建对应节点（`cg` → `background`+`isCg:true`、`se` → `sound`、`voice` → `voice`、`characters` → `character`）。
+- **官方素材 `< 1s` 加载加速管线**：
+  - `OriginalAssetAdapter.tjs` & `AssetPreviewBridge.tjs`：移除 `_handleRenderImage` 中重复双加载的 `probe` 图层；新增 `drawCgThumbToRect()` 与 `render_thumb_sheet` 批处理接触表指令（单次 IPC 合成最多 12 格 24-bit BMP）；轮询间隔从 `40ms` 降至 `10ms` 且移除逐请求心跳写入。
+  - `editor/server/preview_bridge.py` & `server.py`：新增 `POST /api/assets/preview/thumbs`、`MAX_CACHED_FRAMES = 1024`、RAM 级 `_thumb_cache`（含 `dataUrl` 直绘）、`_crop_ephemeral_sheet_to_jpegs()`（切分 JPEG `quality=82` 并在 `finally:` 中立即删除临时接触表 BMP）、5ms IPC 轮询与交互请求优先队列、1s 状态缓存、`Cache-Control: private, max-age=3600` 以及仅在 `server.py:main()` 启动的后台空闲预热线程（优先预热 53 CG + 97 背景）。
+  - `editor/server/official_assets.py`：为 `load_official_cache()` 添加 mtime 缓存，为 `verify_official_game_installation()` 添加 10s TTL 缓存。
+  - `assets_workspace.js`：改用 `IntersectionObserver` 视口优先批量水合（每批 12 项，移除人工 `40ms` 延时）。
+### Fixed
+- **修复素材库选中跳页首与浏览时位置漂移**：
+  - `assets_workspace.js`：选中素材卡片、清除选中或操作音频改为**原地 `.selected` class 切换 + `renderInspectorOnly()` 局部重绘**（不重建 `.aw-grid-wrap`）；全量 `render()` 自动保留并恢复多面板 `scrollTop`；`store.subscribe` 过滤无关与无变化的 `bridgeStatus`/`officialStatus` 事件。
+  - `app.js` / `asset_api.py` / `official_assets.py`：消除 `assetQueryResult` 与 `officialAssetsResult` 双源竞争，统一由 `/api/assets` 返回确定性按 `assetId` 排序并附带 `officialVerified`/`standSpec` 的结果；`assetsRefreshGen` 丢弃过期并发响应；`editor.css` 为 `.aw-grid-wrap` 增加 `scrollbar-gutter: stable` 并固定 `.aw-card-name` 两行高度（`2.6em`）。
+- **修复 `*_censored.pimg` 资源仅显示局部悬浮贴图（黑底）**：
+  - `OriginalAssetAdapter.tjs`：新增 `_measureOpaqueRatio()`（5×5 透明度采样）、`_enablePsdLayerWithAncestors()`、`_selectPsdFallbackBaseLayer()`（优先启用 `"Aa"`，若不透明率 `< 13/25` 则通过 `PSBFile` 扫描最大底图图层）；改用 `operateStretch(..., omAlpha, 255, stFastLinear)` 合成至不透明黑底；缩略图模式启用单层 `"Aa"` 快解。
+  - `preview_bridge.py`：新增 `_effective_pimg_diff()`，在 `request_image_preview()`、`request_thumbnails_batch()` 与 `request_stage_preview()` 中对未显式指定 `diff` 的 `*_censored.pimg` 默认传 `"Aa"`（在未重启游戏前亦即时修复）。
+- 新增 `editor/tests/test_custom_import_and_perf.py`（6 项）及 `editor/tests/test_asset_binding.mjs` 分类绑定测试（1 项）。
+### Tested
+- 自动化测试套件：**75/75 PASS**（Python `46/46 OK` + Node.js `29/29 PASS`）。
+- 交付包自检 `python tools/build_release_package.py --version 0.5.5`：`ok: true`（`104` 文件、`2.286 MB`、`0` 违禁/私密/硬编码路径命中）。
+- 3 个改动 `.tjs` 文件（`OriginalAssetAdapter.tjs`、`AssetPreviewBridge.tjs`、`StoryEngine.tjs`）均校验保留 UTF-16LE BOM (`fffe`) 且无 `finally` / `\ufeff` / `lastIndexOf`。
+- 实机 API 核验（此前旧进程在线时）：确认 `cg_006`/`cg_007`/`cg_012`/`cg_019`/`cg_023`/`cg_029`/`cg_030`/`cg_035`/`cg_052` 在 `diff="Aa"` 下全部由 `1%–4%` 不透明恢复为 `96.6%–100%` 完整画面。
+- 真实浏览器 QA（`http://127.0.0.1:18450/`，`0` 控制台错误、`0` HTTP ≥ 400）：
+  - `场景 / 背景` 滚动至 `scrollTop=320` 点击 `bg_005` 后，`scrollTop` 立即及 `800ms` 后均严格保持 `320`，前 25 项卡片顺序 `bg_001..bg_025` 100% 不变。
+  - `+ 导入自定义素材` 模态框（8 分类、`rename/overwrite/reject`、WebP→PNG 开关、拖拽区）与 `自定义素材` 列表（分类筛选胶囊、缩略图、`16×12` 尺寸徽章、元信息编辑、删除按钮）均目检通过；临时 QA PNG 已清理。
+- **说明**：由于宿主已运行的 `SenrenBanka.exe`（PID `25832`）未被强制关闭，其内存仍驻留旧版 `.tjs`；用户重启一次游戏即可激活实机 `render_thumb_sheet` 批量加速、`OriginalAssetAdapter.tjs` 运行时 censored 修复与 `StoryEngine.tjs` 自定义素材回退解析。
+
 ## [Unreleased] - 2026-12-22（消除加载期间 cmd 闪窗）
 ### Fixed
 - **彻底消除后台服务运行期间的 cmd / conhost 闪窗**：

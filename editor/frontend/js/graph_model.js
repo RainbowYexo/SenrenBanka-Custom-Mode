@@ -1015,6 +1015,15 @@ export function bindAssetToNode(story, nodeIdx, asset) {
     case "custom_image": {
       node.source = "custom";
       node.src = pathVal;
+      if (node.type === "background" && asset.category === "cg") {
+        node.isCg = true;
+      } else if (node.type === "character") {
+        node.action = "show";
+        if (asset.category === "characters" || !node.charId) {
+          const base = pathVal.split("/").pop() || "custom_char";
+          node.charId = base.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "_") || "custom_char";
+        }
+      }
       return { ok: true, message: `已绑定自定义图片：${pathVal}` };
     }
     case "custom_audio": {
@@ -1039,7 +1048,16 @@ export function createBoundNodeFromAsset(story, editor, asset, afterIdx = null, 
   if (!rule) {
     return { ok: false, code: "UNBINDABLE_ASSET", message: `素材类型「${asset?.assetType || "unknown"}」不能直接创建剧情节点。` };
   }
-  const newIdx = insertNode(story, editor, rule.defaultNodeType, afterIdx, pos);
+  let targetType = rule.defaultNodeType;
+  if (asset.source === "custom" || asset.assetType === "custom") {
+    const cat = String(asset.category || "").toLowerCase();
+    if (cat === "characters") targetType = "character";
+    else if (cat === "se") targetType = "sound";
+    else if (cat === "voice") targetType = "voice";
+    else if (cat === "bgm") targetType = "audio";
+    else if (cat === "cg" || cat === "backgrounds" || cat === "ui") targetType = "background";
+  }
+  const newIdx = insertNode(story, editor, targetType, afterIdx, pos);
   const bindRes = bindAssetToNode(story, newIdx, asset);
   if (!bindRes.ok) {
     deleteNodes(story, editor, [newIdx], { mode: "clear" });
@@ -1049,5 +1067,5 @@ export function createBoundNodeFromAsset(story, editor, asset, afterIdx = null, 
   if (editor.nodes?.[uid]) {
     editor.nodes[uid].fingerprint = computeNodeFingerprint(story.script[newIdx]);
   }
-  return { ok: true, index: newIdx, nodeType: rule.defaultNodeType, message: `已创建 ${rule.defaultNodeType} 节点并绑定：${asset.storagePath || asset.relPath || asset.characterName}` };
+  return { ok: true, index: newIdx, nodeType: targetType, message: `已创建 ${targetType} 节点并绑定：${asset.storagePath || asset.relPath || asset.characterName}` };
 }

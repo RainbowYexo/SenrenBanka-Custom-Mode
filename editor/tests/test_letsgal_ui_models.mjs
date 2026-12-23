@@ -137,3 +137,62 @@ test("store workbench actions: insertNodeAt, convertNodeType, meta/vars, nav his
   assert.equal("activeModule" in parsed, false);
   assert.equal("uiPrefs" in parsed, false);
 });
+
+test("computeStageSnapshotAt resolves custom character dresses/expressions and store tracks progress independently", () => {
+  const story = {
+    id: "custom_char_test",
+    title: "自定义角色测试",
+    characters: {
+      alice: {
+        id: "alice",
+        name: "爱丽丝",
+        source: "custom",
+        src: "characters/alice_casual_normal.png",
+        dresses: {
+          casual: {
+            normal: "characters/alice_casual_normal.png",
+            smile: "characters/alice_casual_smile.png",
+          },
+          uniform: {
+            normal: "characters/alice_uniform_normal.png",
+          },
+        },
+        defaultDress: "casual",
+        defaultPos: "center",
+      },
+    },
+    script: [
+      { type: "character", charId: "alice", action: "show", pos: "left", dress: "casual", expression: "normal", source: "custom" },
+      { type: "say", charId: "alice", speaker: "爱丽丝", text: "第一句" },
+      { type: "expression", charId: "alice", expression: "smile" },
+      { type: "character", charId: "alice", action: "update", dress: "uniform", expression: "normal" },
+    ],
+  };
+
+  const snap0 = computeStageSnapshotAt(story, 0, { inheritPrevious: true });
+  assert.equal(snap0.currentCharacterStates.alice.src, "characters/alice_casual_normal.png");
+
+  const snap2 = computeStageSnapshotAt(story, 2, { inheritPrevious: true });
+  assert.equal(snap2.currentCharacterStates.alice.expression, "smile");
+  assert.equal(snap2.currentCharacterStates.alice.src, "characters/alice_casual_smile.png");
+
+  const snap3 = computeStageSnapshotAt(story, 3, { inheritPrevious: true });
+  assert.equal(snap3.currentCharacterStates.alice.dress, "uniform");
+  assert.equal(snap3.currentCharacterStates.alice.src, "characters/alice_uniform_normal.png");
+
+  // Store tracks previewProgressIndex independently from selectedIndex
+  const store = createStore();
+  store.loadStoryPayload({
+    storyId: story.id,
+    story,
+    editor: reconcileEditorMeta(story, null),
+    hasBom: true,
+    editorExists: true,
+    validation: { ok: true, errorCount: 0, warningCount: 0, errors: [], warnings: [] },
+  });
+  assert.equal(store.state.previewProgressIndex, 0);
+  store.setPreviewProgress(2);
+  store.selectNode(1, "selection");
+  assert.equal(store.state.previewProgressIndex, 2);
+  assert.equal(store.state.selectedIndex, 1);
+});

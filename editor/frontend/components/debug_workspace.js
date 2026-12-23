@@ -86,7 +86,11 @@ export function mountDebugWorkspace(rootEl, store, actions) {
   }
 
   function syncDebugCursor() {
-    store.state.activeDebugIndex = store.state.activeModule === "debug" ? engine.state.currentNodeIndex : null;
+    const idx = engine.state.currentNodeIndex;
+    store.state.activeDebugIndex = store.state.activeModule === "debug" ? idx : null;
+    if (typeof idx === "number" && idx >= 0) {
+      store.state.previewProgressIndex = idx;
+    }
   }
 
   function open(startNodeIdx = null) {

@@ -146,3 +146,27 @@ test("createBoundNodeFromAsset & Undo/Redo & UTF-8 BOM sanitized export", () => 
   const parsed = JSON.parse(exported.slice(1));
   assert.equal("previewUrl" in parsed.script[created.index], false);
 });
+
+test("category-aware custom asset creation maps cg/se/voice/characters cleanly", () => {
+  const story = { schemaVersion: 1, id: "custom_cat", script: [], characters: {}, variables: {} };
+  const editor = reconcileEditorMeta(story, null, "0.5.5");
+
+  const cg = createBoundNodeFromAsset(story, editor, { source: "custom", kind: "image", category: "cg", relPath: "cg/end.png" });
+  assert.equal(cg.ok, true);
+  assert.equal(cg.nodeType, "background");
+  assert.equal(story.script[cg.index].isCg, true);
+
+  const se = createBoundNodeFromAsset(story, editor, { source: "custom", kind: "audio", category: "se", relPath: "se/click.wav" });
+  assert.equal(se.ok, true);
+  assert.equal(se.nodeType, "sound");
+
+  const vo = createBoundNodeFromAsset(story, editor, { source: "custom", kind: "audio", category: "voice", relPath: "voice/hi.ogg" });
+  assert.equal(vo.ok, true);
+  assert.equal(vo.nodeType, "voice");
+
+  const ch = createBoundNodeFromAsset(story, editor, { source: "custom", kind: "image", category: "characters", relPath: "characters/alice.png" });
+  assert.equal(ch.ok, true);
+  assert.equal(ch.nodeType, "character");
+  assert.equal(story.script[ch.index].source, "custom");
+  assert.equal(story.script[ch.index].charId, "alice");
+});

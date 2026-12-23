@@ -10,6 +10,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,10 @@ from .asset_api import _annotate_item, _load_raw_catalog, _load_story_characters
 from .config import EDITOR_DATA_DIR, MOD_ROOT, PROJECT_ROOT, UTF8_BOM, get_steam_game_dir
 
 OFFICIAL_CACHE_PATH = EDITOR_DATA_DIR / "official_verified_assets.json"
+_official_cache: dict[str, Any] | None = None
+_official_cache_mtime_ns: int = -1
+_install_cache: tuple[float, dict[str, Any]] | None = None
+_INSTALL_CACHE_TTL_SEC = 10.0
 REQUIRED_XP3 = (
     "bgimage.xp3",
     "fgimage.xp3",
@@ -67,12 +72,16 @@ def get_cfu_path() -> Path:
     return Path(appdata) / "YuzuSoft" / "SenrenBanka" / "senrenbanka.cfu"
 
 
-def verify_official_game_installation() -> dict[str, Any]:
+def verify_official_game_installation(force: bool = False) -> dict[str, Any]:
     """Verify authentic Steam Senren*Banka installation strictly read-only."""
+    global _install_cache
+    now = time.monotonic()
+    if not force and _install_cache is not None and (now - _install_cache[0]) < _INSTALL_CACHE_TTL_SEC:
+        return dict(_install_cache[1])
     game_dir = get_steam_game_dir()
     cfu_path = get_cfu_path()
     if not game_dir:
-        return {
+        res = {
             "installed": False,
             "verified": False,
             "gameDir": "",
@@ -80,6 +89,8 @@ def verify_official_game_installation() -> dict[str, Any]:
             "missing": ["SenrenBanka.exe"],
             "reason": "未探测到正版《千恋＊万花》Steam 安装目录。",
         }
+        _install_cache = (now, res)
+        return dict(res)
 
     missing: list[str] = []
     for req in ("SenrenBanka.exe", "SenrenBanka.exe.sig"):
@@ -92,7 +103,7 @@ def verify_official_game_installation() -> dict[str, Any]:
             missing.append(f"{xp3}.sig")
 
     verified = len(missing) == 0
-    return {
+    res = {
         "installed": (game_dir / "SenrenBanka.exe").is_file(),
         "verified": verified,
         "gameDir": str(game_dir),
@@ -100,6 +111,8 @@ def verify_official_game_installation() -> dict[str, Any]:
         "missing": missing,
         "reason": "" if verified else f"正版校验缺失文件: {', '.join(missing[:6])}",
     }
+    _install_cache = (now, res)
+    return dict(res)
 
 
 def _decode_krkr_escaped(val: str) -> str:
@@ -294,23 +307,39 @@ def set_mod_enabled(enabled: bool) -> dict[str, Any]:
 
 
 def load_official_cache() -> dict[str, Any] | None:
+    global _official_cache, _official_cache_mtime_ns
     if not OFFICIAL_CACHE_PATH.is_file():
+        _official_cache = None
+        _official_cache_mtime_ns = -1
         return None
     try:
+        st = OFFICIAL_CACHE_PATH.stat()
+        if _official_cache is not None and st.st_mtime_ns == _official_cache_mtime_ns:
+            return _official_cache
         raw = OFFICIAL_CACHE_PATH.read_bytes()
         text = raw[3:].decode("utf-8") if raw.startswith(UTF8_BOM) else raw.decode("utf-8")
         data = json.loads(text)
-        return data if isinstance(data, dict) else None
+        if isinstance(data, dict):
+            _official_cache = data
+            _official_cache_mtime_ns = st.st_mtime_ns
+            return data
+        return None
     except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return None
 
 
 def _save_official_cache(payload: dict[str, Any]) -> None:
+    global _official_cache, _official_cache_mtime_ns
     OFFICIAL_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
     tmp = OFFICIAL_CACHE_PATH.with_name(OFFICIAL_CACHE_PATH.name + ".tmp")
     raw = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
     tmp.write_bytes(raw)
     os.replace(tmp, OFFICIAL_CACHE_PATH)
+    _official_cache = payload
+    try:
+        _official_cache_mtime_ns = OFFICIAL_CACHE_PATH.stat().st_mtime_ns
+    except OSError:
+        _official_cache_mtime_ns = -1
 
 
 _PREFERRED_DRESSES = ("私服", "巫女服", "制服", "白衣")
@@ -430,6 +459,18 @@ def get_verified_path_set() -> set[str]:
     if not isinstance(vlist, list):
         return set()
     return {str(p).replace("\\", "/") for p in vlist if p}
+
+
+def get_official_char_spec_map() -> dict[str, dict[str, Any]]:
+    """Return {characterId: standSpec} from cached official scan data."""
+    cache = load_official_cache()
+    if not cache:
+        return {}
+    return {
+        str(c.get("characterId") or ""): c["standSpec"]
+        for c in cache.get("characters", [])
+        if isinstance(c, dict) and c.get("characterId") and isinstance(c.get("standSpec"), dict)
+    }
 
 
 def sync_official_assets(scan_fn) -> dict[str, Any]:
@@ -564,6 +605,7 @@ def query_official_assets(
                 continue
         filtered.append(it)
 
+    filtered.sort(key=lambda x: str(x.get("assetId") or ""))
     ps = max(1, min(200, int(page_size or 40)))
     total_pages = max(1, (len(filtered) + ps - 1) // ps)
     pg = max(1, min(total_pages, int(page or 1)))
