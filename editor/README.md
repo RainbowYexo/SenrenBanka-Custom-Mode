@@ -1,4 +1,4 @@
-# SenrenBanka Story Editor（阶段 5-5，v0.5.5）
+# SenrenBanka Story Editor（v0.6.0）
 
 基于 Python 3.12 标准库 + 原生 HTML/CSS/ES Modules 的本地可视化剧情节点编辑器、原版素材浏览器与实时预览调试器，直接读写 `SenrenBankaCustomMod/stories/<id>/story.json`（保留 **UTF-8 with BOM**），并将画布布局、断点与收藏偏好严格隔离。
 

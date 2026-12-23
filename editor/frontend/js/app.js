@@ -1,4 +1,4 @@
-// Main bootstrap for SenrenBanka Studio (LetsGal Studio Workbench UI, v0.5.5)
+// Main bootstrap for SenrenBanka Studio (LetsGal Studio Workbench UI, v0.6.0)
 import { api } from "./api.js";
 import { getNodeLabels, sanitizeExportStory } from "./graph_model.js";
 import { createStore } from "./store.js";

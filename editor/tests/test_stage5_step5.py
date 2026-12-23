@@ -1,4 +1,4 @@
-"""Stage 5-5 QA tests: version 0.5.5, loopback guard, zero hardcoded personal paths,
+"""Stage 5-5 QA tests: version 0.6.0, loopback guard, zero hardcoded personal paths,
 safe start/stop editor scripts PID isolation, start_game dry-run, and release package audit.
 """
 from __future__ import annotations
@@ -49,7 +49,7 @@ class TestStage5Step5(unittest.TestCase):
         cls.server.server_close()
 
     def test_01_version_0_5_5_and_loopback_guard(self) -> None:
-        self.assertEqual(EDITOR_VERSION, "0.5.5")
+        self.assertEqual(EDITOR_VERSION, "0.6.0")
         self.assertTrue(is_loopback_host("127.0.0.1"))
         self.assertTrue(is_loopback_host("localhost"))
         self.assertTrue(is_loopback_host("::1"))
@@ -59,7 +59,7 @@ class TestStage5Step5(unittest.TestCase):
         with urllib.request.urlopen(f"{self.base_url}/api/health", timeout=5) as resp:
             self.assertEqual(resp.status, 200)
             data = json.loads(resp.read().decode("utf-8"))
-        self.assertEqual(data["version"], "0.5.5")
+        self.assertEqual(data["version"], "0.6.0")
         self.assertEqual(data["service"], "SenrenBanka Story Editor")
         self.assertIn("workspaceRoot", data)
         self.assertIn("ipcDir", data)
@@ -115,7 +115,7 @@ class TestStage5Step5(unittest.TestCase):
 
             with urllib.request.urlopen(f"http://127.0.0.1:{test_port}/api/health", timeout=5) as resp:
                 h = json.loads(resp.read().decode("utf-8"))
-            self.assertEqual(h["version"], "0.5.5")
+            self.assertEqual(h["version"], "0.6.0")
 
             stop_res = subprocess.run(
                 ["powershell", "-ExecutionPolicy", "Bypass", "-File", str(PROJECT_ROOT / "stop_editor.ps1")],
@@ -151,8 +151,8 @@ class TestStage5Step5(unittest.TestCase):
     def test_05_release_package_audit(self) -> None:
         tmp_base = Path(tempfile.mkdtemp(prefix="sb_rel_audit_"))
         try:
-            out_dir = tmp_base / "SenrenBankaCustomMod_0.5.5_test"
-            audit = build_package("0.5.5", out_dir)
+            out_dir = tmp_base / "SenrenBankaCustomMod_0.6.0_test"
+            audit = build_package("0.6.0", out_dir)
             self.assertTrue(audit["ok"], f"Release audit failed: {audit}")
             self.assertGreater(audit["fileCount"], 30)
             self.assertEqual(audit["forbiddenHits"], [])

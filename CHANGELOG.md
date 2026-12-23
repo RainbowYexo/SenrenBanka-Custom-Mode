@@ -2,7 +2,11 @@
 
 本项目遵循基于阶段迭代的变更记录规范。所有条目均以实际源码、配置与测试日志为依据。
 
-## [Unreleased] - 2026-12-22（自定义素材分区同步与角色服装/拆分管理、检查器同步编辑、纯文本稿纸双击编辑与双色高亮）
+## [0.6.0] - 2026-12-23（LetsGal Studio 重构、自动内嵌桥接、全量官方素材解锁、自定义素材/角色拆分、`<1s` 缩略图管线与稿纸双色高亮）
+
+> 本次版本汇总自 `0.5.5` 以来全部演进内容，并统一将引擎、编辑器、测试与交付包版本号升级至 `0.6.0`。
+
+### [2026-12-22] 自定义素材分区同步与角色服装/拆分管理、检查器同步编辑、纯文本稿纸双击编辑与双色高亮
 ### Added
 - **自定义角色注册与服装/拆分 CRUD**：
   - `editor/server/asset_api.py` & `editor/server/server.py`：在 `custom_assets_meta.json` 新增 `characters` 注册表；`import_custom_assets()` 导入 `characters` 类图片时自动注册/更新角色与 `dresses[dress][expression]`；`list_custom_characters()` 自动发现 `assets/custom/characters/` 下未关联的图片（如 `pyz.png`）；新增 `GET / POST /api/assets/custom/characters` 与 `DELETE /api/assets/custom/characters/<charId>`；`delete_custom_asset()` 自动清理引用。
@@ -24,7 +28,7 @@
   - `剧本 → 检查器` `charId` 完整列出 `pyz (pyz) [自定义]`、`yoshino`、`murasame` 及官方角色，`自定义角色参数` 内联编辑器正常渲染（切换 `pyz` 时即时出现 `服装 / 拆分映射`）。
   - `剧本 → 纯文本稿纸` 同时呈现天蓝色 `选中`（`#8`）与翠绿色 `进行到`（`#10`）双色高亮与横排换行；双击 `#8` 打开内联 `textarea` 编辑并按 `Esc` 完整还原，无残留修改。
 
-## [Unreleased] - 2026-12-22（自定义素材规范化导入、官方缩略图批量加速、滚动/顺序稳定修复与 censored CG 修复）
+### [2026-12-22] 自定义素材规范化导入、官方缩略图批量加速、滚动/顺序稳定修复与 censored CG 修复
 ### Added
 - **规范化自定义素材导入接口与可视化导入 UI**：
   - `editor/server/config.py`：新增 `CUSTOM_META_PATH`（`editor/data/custom_assets_meta.json`，Git 忽略）、`MAX_CUSTOM_UPLOAD_BYTES = 32 MB`、`MAX_CUSTOM_FILE_BYTES = 20 MB`。
@@ -55,7 +59,7 @@
   - `+ 导入自定义素材` 模态框（8 分类、`rename/overwrite/reject`、WebP→PNG 开关、拖拽区）与 `自定义素材` 列表（分类筛选胶囊、缩略图、`16×12` 尺寸徽章、元信息编辑、删除按钮）均目检通过；临时 QA PNG 已清理。
 - **说明**：由于宿主已运行的 `SenrenBanka.exe`（PID `25832`）未被强制关闭，其内存仍驻留旧版 `.tjs`；用户重启一次游戏即可激活实机 `render_thumb_sheet` 批量加速、`OriginalAssetAdapter.tjs` 运行时 censored 修复与 `StoryEngine.tjs` 自定义素材回退解析。
 
-## [Unreleased] - 2026-12-22（消除加载期间 cmd 闪窗）
+### [2026-12-22] 消除加载期间 cmd 闪窗
 ### Fixed
 - **彻底消除后台服务运行期间的 cmd / conhost 闪窗**：
   - `editor/server/official_assets.py`：新增 `hidden_subprocess_kwargs()`（`CREATE_NO_WINDOW` + `STARTF_USESHOWWINDOW`/`SW_HIDE`）；将 `is_game_process_running()` 改写为纯 Win32 `ctypes` `CreateToolhelp32Snapshot` 进程快照（零子进程、`<1ms`，彻底移除高频 `tasklist.exe` 闪窗），并将 PowerShell 调用统一加上 `-NoProfile -WindowStyle Hidden` 与 `hidden_subprocess_kwargs()`。
@@ -65,7 +69,7 @@
 ### Tested
 - 自动化测试套件：**68/68 PASS**（Python `40/40 OK` + Node.js `28/28 PASS`，含零硬编码路径与交付包审计通过）。
 
-## [Unreleased] - 2026-12-21（桥接上线全量解锁 623 项原版素材与自动缩略图）
+### [2026-12-21] 桥接上线全量解锁 623 项原版素材与自动缩略图
 ### Changed
 - **后端全量解锁（桥接在线零拦截）**：
   - `editor/server/preview_bridge.py`：在 `request_image_preview()` 与 `request_audio_preview()` 中改为优先检查桥接在线状态，只要桥接上线即**无条件开放全部 623 项原版素材**（图像、背景、CG、立绘、BGM、SE、语音，不再抛出 `metadata_only` HTTP `422`）；新增 `MAX_CACHED_FRAMES = 256` 与 `_image_key_cache` LRU 缓存；`get_bridge_status()` 改为纯只读，避免瞬态进程/单元测试覆写 `config/preview_ipc_dir.txt`。
@@ -80,7 +84,7 @@
 - 实机 API 直连验证（不传 `officialVerified`）：`bg_001`（`ヒロイン_芦花の部屋A.png`、`1280×720`）、`cg_010`（`1280×720`）与 `se_002`（`durationMs=364`）全部直接返回 `200`/`official_verified`。
 - 真实浏览器 QA（`http://127.0.0.1:18457/`，`0` 控制台错误、`0` HTTP ≥ 400 / `422`）：`场景 / 背景` 自动填充 `50` 张真实缩略图（`原版可用`），`事件 CG` 自动填充 `8` 张可见缩略图（`END_normal.PNG`、`SD/SD001AA.PNG`、`SD/SD002AA.PNG`、`ev101a.pimg` 等），`常陆茉子 (mako)` 点击即出图且切换 `私服 → 制服` 自动更新，`se_002` `▶ 试听` 按钮可点击。
 
-## [Unreleased] - 2026-12-21（设置页桥接/MOD 开关与后台运行中游戏自动连接）
+### [2026-12-21] 设置页桥接/MOD 开关与后台运行中游戏自动连接
 ### Added
 - **嵌入式被动桥接（后台游戏在运行即可自动连接）**：
   - `SenrenBankaCustomMod/engine/AssetPreviewBridge.tjs` 新增 `embeddedMode`、`ipcHintPath` 与 `setIpcDir()` / `_syncIpcDirFromHint()`；内嵌模式下 `rootLayer.visible = false` 且 `hitThreshold = 256`（不遮挡游戏画面与点击）、不静音玩家 BGM，收到 `shutdown` 时仅释放离屏渲染层并断开而不关闭游戏。
@@ -99,7 +103,7 @@
 - **Steam 实机先启后连验证**：先通过 Steam 正常启动已启用 MOD 的《千恋＊万花》（PID `32028`），再启动编辑器服务（未调用 `ensure`），`< 1s` 内自动以 `mode=embedded` 连接成功并渲染真实 960×540 舞台帧（目检确认清晰无遮挡）。
 - **真实浏览器 QA**（`http://127.0.0.1:18457/`，`0` 控制台错误、`0` HTTP ≥ 400）：验证状态栏显示 `已连接后台游戏 · 实机渲染`、舞台显示 `● KiriKiriZ 实机渲染（运行中游戏）`；桥接开关 OFF→ON 切换模拟与自动重连正常；MOD 开关 OFF→ON 正确调用 `disable_mod.ps1`（SHA-256 校验通过）与 `enable_mod.ps1`。
 
-## [Unreleased] - 2026-12-21（Phase 2：检查器输入/叙事地图拖动修复、自动 KiriKiriZ 实机渲染与正版素材自动引入）
+### [2026-12-21] Phase 2：检查器输入/叙事地图拖动修复、自动 KiriKiriZ 实机渲染与正版素材自动引入
 ### Added
 - **后台零手动 KiriKiriZ 实机整帧渲染**：
   - `AssetPreviewBridge.tjs`（v0.5.6）新增 `_SCMPreviewMiniEngine` 与惰性 1920×1080 官方舞台栈（`RenderAdapter` + `SceneManager` + `CharacterManager` + `OriginalUiRenderer` + `ChoiceManager`），支持 `render_stage` 与 `scan_official_assets` 指令；`run_preview_bridge.tjs` 静音标题页 BGM 并离屏挂起窗口。
@@ -121,7 +125,7 @@
   - **官方素材自动引入**：**617/617** 条索引虚拟路径实机校验通过、**10/10** 名官方角色完整同步（含 `mako`/`lena` 等非 Demo 角色 `dresses`/`faces`/`standSpec`）；`仅索引` 事件 CG `ev105a.pimg` 与 `常陆茉子 (mako)` 透明立绘均自动实机出图并成功导入副本。
   - **检查器输入 & 叙事地图拖动**：连续中文多行输入不失焦、无首行裁切、实时同步中心卡片与 KiriKiriZ 画面；故事地图平移、缩放至 `112%`、拖卡与蓝图节点拖拽全部通过；控制台错误 `0`、HTTP ≥ 400 为 `0`；正式 `demo/story.json` 与原版目录零改动，退出后零残留进程。
 
-## [Unreleased] - 2026-12-21（LetsGal Studio 风格 Web 可视化编辑器重构）
+### [2026-12-21] LetsGal Studio 风格 Web 可视化编辑器重构
 ### Added
 - 新增无 DOM 纯 JS 剧本与分析核心 `editor/frontend/js/script_model.js`：`buildScriptOutline`（章节/片段大纲与引用统计）、`computeStageSnapshotAt`（所见即所得舞台快照与背景/立绘/BGM/章节「状态来源」溯源）、`analyzeNarrative`（宏观拓扑、变量读写、分支索引与结局可达性）及 `computeAssetUsageMap`/`getAssetUsage`（资产引用计数）。
 - 新增 LetsGal Studio (v4.0.x) 风格前端模块（零构建依赖、纯 ES Modules）：
@@ -143,7 +147,7 @@
 - 自动化测试套件：**59/59 PASS**（Node.js `28/28` + Python `31/31`）。
 - 真实浏览器端到端 QA（`http://127.0.0.1:18457/`，1440×900）：全 5 大工作台与 `_qa_letsgal_copy` 副本流程实测通过（0 条 HTTP ≥ 400 请求、0 条控制台 JS 错误）；复测确认资产「已引用 21 项」、角色服装「巫女服」、故事地图展开、调试「继续」推进与水印分离均已修复；正式 `demo/story.json`（`13985` 字节 UTF-8 BOM）零改动。
 
-## [Unreleased] - 2026-12-20（官方 UI 像素级复刻、内嵌原版字体、说话人头像与标题 BGM 静音修复）
+### [2026-12-20] 官方 UI 像素级复刻、内嵌原版字体、说话人头像与标题 BGM 静音修复
 ### Changed
 - **全运行时官方 UI 像素级复刻（零官方素材提取）**：`OriginalUiRenderer.tjs` 直接在运行时复用游戏已挂载的 `uipsd/cn/window_cn.pimg`、`uipsd/quickmenu.pimg`、`uipsd/chapter.pimg`、`uipsd/cn/sl_save_cn.pimg`、`uipsd/cn/sl_load_cn.pimg`、`uipsd/cn/dialog_cn.pimg`、`uipsd/cn/backlog_cn.pimg` 与 `image/sys/clickglyph.png`，像素级还原对话框叠加色（`0x00B75E74`）、章节角标、底部快捷栏、和纸存读档面板（`DATE`/`CHAPTER`/`COMMENT`、`0001-01..12`、`NEW` 角标与坏档红框）、确认弹窗与 Backlog（单滑块与语音重播按钮）。
 - **选项界面对齐原版**：`ChoiceManager.tjs` 移除选项上方小标题栏，2–4 选项使用 1:1 未拉伸 `1002×146` 原版 `select_normal/on.png`（垂直居中修正），选项期间底部切换为官方细条快捷栏；Web 16:9 模拟预览同步移除小标题并对齐比例。

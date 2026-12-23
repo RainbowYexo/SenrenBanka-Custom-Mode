@@ -206,7 +206,7 @@ export function mountTopNav(headerEl, statusBarEl, store, actions) {
         <button id="sb-btn-engine" class="lg-sb-btn" title="${esc(st.previewBridge?.reason || "点击打开引擎与 MOD 设置")}"><span class="lg-sb-dot ${bridgeDotCls}"></span>${esc(bridgeLabel)}${st.officialStatus?.synced ? ` · 官方素材 ${st.officialStatus.verifiedPathCount}` : ""}</button>
         <button id="sb-btn-settings" class="lg-sb-btn">外观: ${st.uiPrefs?.themeMode === "light" ? "浅色" : st.uiPrefs?.themeMode === "system" ? "跟随系统" : "深色"}</button>
         <button id="sb-btn-test" class="lg-sb-btn">Steam 实机测试</button>
-        <span style="font-family:var(--font-mono);color:var(--text-dim);">v0.5.5</span>
+        <span style="font-family:var(--font-mono);color:var(--text-dim);">v0.6.0</span>
       </div>
     `;
     statusBarEl.querySelector("#sb-btn-engine")?.addEventListener("click", () => {

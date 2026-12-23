@@ -1,6 +1,6 @@
 # SenrenBanka Custom Mode
 
-![Version](https://img.shields.io/badge/version-v0.5.5-7c3aed)
+![Version](https://img.shields.io/badge/version-v0.6.0-7c3aed)
 ![Game](https://img.shields.io/badge/Steam%20AppID-1144400-1b2838)
 ![Engine](https://img.shields.io/badge/Kirikiri%20Z-1.2.0.3%20%7C%20TJS2%202.4.28-0ea5e9)
 ![Editor](https://img.shields.io/badge/Editor-Python%203.12%20%2B%20ES%20Modules-10b981)
@@ -141,7 +141,7 @@ SenrenBanka-Custom-Mode/
 ├── start_editor.ps1 / stop_editor.ps1 / start_game.ps1   # 统一启动、停止与模式切换脚本
 ├── enable_mod.ps1 / disable_mod.ps1                      # 安全启用与 SHA-256 还原脚本
 ├── tools/build_release_package.py                        # 干净可交付包构建与安全审计工具
-├── editor/                                               # Web 可视化剧情编辑器 (v0.5.5)
+├── editor/                                               # Web 可视化剧情编辑器 (v0.6.0)
 │   ├── server/                                           # Python 标准库后端、预览桥接与实机测试运行器
 │   ├── frontend/                                         # 原生 HTML/CSS/ES Modules 前端
 │   ├── schemas/                                          # story.schema.json / story_editor.schema.json
@@ -149,7 +149,7 @@ SenrenBanka-Custom-Mode/
 ├── SenrenBankaCustomMod/                                 # 游戏运行时 MOD
 │   ├── bootstrap/                                        # 动态根目录引导（startup / compatibility / loader）
 │   ├── engine/                                           # 剧情、变量、等待、渲染、原版适配、音频、UI、存档与桥接
-│   ├── scripts/main.tjs                                  # 自定义模式主入口 (v0.5.5)
+│   ├── scripts/main.tjs                                  # 自定义模式主入口 (v0.6.0)
 │   ├── stories/                                          # manifest.json 与原创剧情包（含正式双路线 demo）
 │   ├── assets/                                           # 原版虚拟索引 original_asset_catalog.json 与隔离目录
 │   ├── config/                                           # mod.json（个人 cfu 备份已 gitignore）
@@ -182,16 +182,16 @@ SenrenBanka-Custom-Mode/
 ### 运行自动化测试
 
 ```powershell
-# Node.js 纯前端模型与预览引擎测试（基线：23/23 PASS）
-node --test editor/tests/test_preview_engine.mjs editor/tests/test_asset_binding.mjs editor/tests/test_node_editor_model.mjs
+# Node.js 纯前端模型与预览引擎测试（基线：30/30 PASS）
+node --test editor/tests/test_preview_engine.mjs editor/tests/test_asset_binding.mjs editor/tests/test_node_editor_model.mjs editor/tests/test_letsgal_ui_models.mjs
 
-# Python 后端、校验器、素材检索与安全性测试（基线：31/31 OK）
+# Python 后端、校验器、素材检索与安全性测试（基线：47/47 OK）
 python -m unittest discover -s editor/tests -v
 ```
 
-### 最新基线验证状态（`v0.5.5`）
+### 最新基线验证状态（`v0.6.0`）
 
-- **自动化综合套件**：`54/54 PASS`（Node.js `23/23` + Python `31/31`，日志见 [`editor/tests/stage5_step5_test.log`](./editor/tests/stage5_step5_test.log)）
+- **自动化综合套件**：`77/77 PASS`（Node.js `30/30` + Python `47/47`）
 - **Steam 实机 TJS2 测试**：`66/66 PASS`（独立存档 `19/19` + 重启恢复 `4/4` + 引擎回归 `24/24` + 双路线集成 `19/19`）
 - **受控 Steam 实机测试运行器**：双路线 `2/2 EXITED_CLEANLY`（全自动清理与配置还原）
 - **真实浏览器 + 在线预览桥接 QA**：`0` 控制台错误、`0` HTTP >= 400 错误
@@ -199,10 +199,10 @@ python -m unittest discover -s editor/tests -v
 ### 构建干净可交付包
 
 ```powershell
-python tools/build_release_package.py --version 0.5.5
+python tools/build_release_package.py --version 0.6.0
 ```
 
-会在项目根目录生成通过三重安全审计（禁止扩展名 / 私密配置与存档 / 硬编码个人路径）的干净交付目录 `SenrenBankaCustomMod_0.5.5/`（已加入 `.gitignore`）。
+会在项目根目录生成通过三重安全审计（禁止扩展名 / 私密配置与存档 / 硬编码个人路径）的干净交付目录 `SenrenBankaCustomMod_0.6.0/`（已加入 `.gitignore`）。
 
 ---
 

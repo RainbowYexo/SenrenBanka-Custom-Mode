@@ -10,7 +10,7 @@
     {
       "id": "demo_title_entry",
       "name": "自定义模式入口 Demo",
-      "version": "0.5.5",
+      "version": "0.6.0",
       "entry": "scripts/main.tjs",
       "enabled": true
     }

@@ -1,7 +1,7 @@
 # SenrenBanka Story Editor — 架构设计文档 (`EDITOR_ARCHITECTURE.md`)
 
 > **适用范围**：阶段 5（Web 可视化剧情编辑器）  
-> **当前实现**：阶段 5-5 最终整合版 + LetsGal Studio 重构 + Phase 2 实机联动（`EDITOR_VERSION = "0.5.5"`，自动后台 KiriKiriZ 整帧渲染、只读正版校验与官方素材自动引入、检查器 IME 安全输入与叙事地图交互）  
+> **当前实现**：`v0.6.0`（LetsGal Studio 重构 + 自动后台/内嵌 KiriKiriZ 整帧渲染 + 全量官方素材解锁 + 自定义素材/角色拆分管理 + `<1s` 缩略图管线 + 检查器全量同步与稿纸双击编辑，`EDITOR_VERSION = "0.6.0"`）  
 > **核心原则**：直接操作现有 `stories/<id>/story.json` 与 `assets/original_asset_catalog.json`，**不重写 `StoryEngine`**、**不发明不兼容剧本格式**、**不复制官方 XP3 素材**、**不修改原版游戏 EXE/DLL/XP3/savedata**。
 
 ---
@@ -103,7 +103,7 @@ SenrenBankaCustomMod/stories/<storyId>/
 
 ---
 
-## 八、原版素材预览与可移植安全边界（v0.5.5）
+## 八、原版素材预览与可移植安全边界（v0.6.0）
 
 - `original_asset_catalog.json` 仅包含原版虚拟路径元数据与验证等级（`render_verified` / `load_verified` / `path_verified` / `metadata_only`）。
 - 编辑器严禁复制官方 XP3 资源到 `editor/` 目录；已验证素材通过临时唯一 IPC（`%TEMP%/SenrenBankaEditorPreview_<hash>_<pid>`）与在线 KiriKiriZ 桥接按需渲染为纯内存 PNG 流，`metadata_only` 由后端严格返回 HTTP `422` 拦截。

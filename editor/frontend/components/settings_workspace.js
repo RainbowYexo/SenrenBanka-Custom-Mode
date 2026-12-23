@@ -268,7 +268,7 @@ export function mountSettingsWorkspace(rootEl, store, actions) {
           <div style="color:var(--text-muted);font-size:12px;margin-bottom:10px;">适配 Steam 正版《千恋＊万花》(Kirikiri Z 1.2.0.3 / TJS2 2.4.28) · 双文件隔离 · 零官方素材提取</div>
           <table class="data-table">
             <tbody>
-              <tr><td style="width:160px;color:var(--text-muted);">服务版本</td><td style="font-family:var(--font-mono);">${esc(healthInfo?.version || "0.5.5")}</td></tr>
+              <tr><td style="width:160px;color:var(--text-muted);">服务版本</td><td style="font-family:var(--font-mono);">${esc(healthInfo?.version || "0.6.0")}</td></tr>
               <tr><td style="color:var(--text-muted);">工作区目录</td><td style="font-family:var(--font-mono);word-break:break-all;">${esc(healthInfo?.workspaceRoot || "--")}</td></tr>
               <tr><td style="color:var(--text-muted);">Steam 游戏目录（只读）</td><td style="font-family:var(--font-mono);word-break:break-all;">${esc(healthInfo?.steamGameDir || "未探测到")}</td></tr>
               <tr><td style="color:var(--text-muted);">临时预览 IPC</td><td style="font-family:var(--font-mono);word-break:break-all;">${esc(healthInfo?.ipcDir || "--")}</td></tr>

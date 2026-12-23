@@ -1,7 +1,7 @@
 # SenrenBanka Custom Mode — 项目交接文档 (`PROJECT_HANDOFF.md`)
 
-> **最后更新**：2026-12-22  
-> **当前版本**：`0.5.5`（已完成 LetsGal Studio 风格 Web 可视化编辑器重构 + 检查器输入/叙事地图拖动修复 + 自动后台/内嵌 KiriKiriZ 实机整帧渲染 + 正版校验与全量 623 项官方素材解锁 + 设置页桥接/MOD 开关 + 消除 cmd 闪窗 + 规范化自定义素材导入/角色服装拆分管理与分区同步 + 批量缩略图加速管线 + 素材库滚动/顺序稳定修复 + `*_censored.pimg` 修复 + 检查器全量同步与内联角色编辑 + 纯文本稿纸双击编辑与双色高亮）  
+> **最后更新**：2026-12-23  
+> **当前版本**：`0.6.0`（已完成 LetsGal Studio 风格 Web 可视化编辑器重构 + 检查器输入/叙事地图拖动修复 + 自动后台/内嵌 KiriKiriZ 实机整帧渲染 + 正版校验与全量 623 项官方素材解锁 + 设置页桥接/MOD 开关 + 消除 cmd 闪窗 + 规范化自定义素材导入/角色服装拆分管理与分区同步 + 批量缩略图加速管线 + 素材库滚动/顺序稳定修复 + `*_censored.pimg` 修复 + 检查器全量同步与内联角色编辑 + 纯文本稿纸双击编辑与双色高亮）  
 > **目标游戏**：Steam 正版《千恋＊万花》（AppID `1144400`，含官方补丁）  
 > **新对话接手顺序**：先读本文件与 [`CHANGELOG.md`](./CHANGELOG.md)，再核对实际源码、测试日志与 `git status`。
 
@@ -24,7 +24,7 @@
   - `SenrenBankaCustomMod/config/senrenbanka.cfu.orig.sha256`
   - `diagnostics/backup/senrenbanka.cfu.bak`（SHA-256 与 `.orig` 一致）
 - **统一脚本**：`start_editor.ps1`、`stop_editor.ps1`、`start_game.ps1`（`Normal`/`PreviewBridge`）、`enable_mod.ps1`（启用）、`disable_mod.ps1`（还原 `.orig` 并校验 SHA-256）。
-- **MOD 配置文件**：`SenrenBankaCustomMod/config/mod.json`（`hotkey: F9`、`enableTitleButton: true`、`mods[0].entry: scripts/main.tjs`、`version: "0.5.5"`）。
+- **MOD 配置文件**：`SenrenBankaCustomMod/config/mod.json`（`hotkey: F9`、`enableTitleButton: true`、`mods[0].entry: scripts/main.tjs`、`version: "0.6.0"`）。
 
 ## 3. 禁止修改的原版文件与目录
 
@@ -43,7 +43,7 @@ D:\Projects\Senrenbanka/
 ├── start_editor.ps1 / stop_editor.ps1 / start_game.ps1
 ├── enable_mod.ps1 / disable_mod.ps1
 ├── tools/
-│   └── build_release_package.py             # 干净可交付包构建与安全审计 (SenrenBankaCustomMod_0.5.5/)
+│   └── build_release_package.py             # 干净可交付包构建与安全审计 (SenrenBankaCustomMod_0.6.0/)
 ├── docs/                                    # 阶段报告与 STORY_SCHEMA.md
 │   ├── COMPATIBILITY_REPORT.md
 │   ├── RUNTIME_API_REPORT.md
@@ -64,7 +64,7 @@ D:\Projects\Senrenbanka/
 │   ├── STAGE5_STEP3_REPORT.md
 │   ├── STAGE5_STEP4_REPORT.md
 │   └── STAGE5_STEP5_REPORT.md
-├── editor/                                  # 阶段 5 Web 可视化剧情编辑器 (v0.5.5)
+├── editor/                                  # 阶段 5+ Web 可视化剧情编辑器 (v0.6.0)
 │   ├── server/                              # 本地服务 + KiriKiriZ 预览桥接 + Steam 实机测试运行器
 │   ├── frontend/                            # 节点画布 + 三栏素材工作室 + 16:9 模拟预览与调试器
 │   ├── schemas/                             # story.schema.json / story_editor.schema.json
@@ -175,6 +175,7 @@ D:\Projects\Senrenbanka/
 
 | 测试套 | 日志路径 | 结果 |
 | :--- | :--- | :--- |
+| 自动化综合测试（`v0.6.0`：4 JS + 6 Python 套） | `editor/tests/` | **77/77 PASS**（Python `47/47` + Node.js `30/30`） |
 | 阶段 5-5 自动化综合测试（3 JS + 5 Python 套） | `editor/tests/stage5_step5_test.log` | **54/54 PASS** |
 | 阶段 5-5 受控 Steam 实机测试运行器（双路线） | `SenrenBankaCustomMod/diagnostics/stage5_step5_steam_runner.log` | **2/2 `EXITED_CLEANLY`**（全自动清理） |
 | 阶段 5-4 自动化综合测试（3 JS + 4 Python 套） | `editor/tests/stage5_step4_test.log` | **49/49 PASS** |

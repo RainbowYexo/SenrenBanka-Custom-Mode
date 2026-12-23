@@ -37,7 +37,7 @@ export function mountToolbar(el, store, actions) {
     el.innerHTML = `
       <div class="brand">
         <span>SenrenBanka Story Editor</span>
-        <span class="brand-sub">v0.5.5</span>
+        <span class="brand-sub">v0.6.0</span>
       </div>
       <div class="toolbar-group">
         <select id="story-select" title="选择剧情项目">${opts || '<option value="">无可用剧情</option>'}</select>
