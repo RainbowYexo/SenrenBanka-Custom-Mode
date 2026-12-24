@@ -6,6 +6,15 @@
 
 > 本次版本汇总自 `0.5.5` 以来全部演进内容，并统一将引擎、编辑器、测试与交付包版本号升级至 `0.6.0`。
 
+### [2026-12-24] 实机自定义模式多剧本选择菜单（接入 `manifest.json`）
+### Added
+- `SenrenBankaCustomMod/scripts/main.tjs`：新增 `_SCMStoryPickerBtnLayer` 与 `_SCMStoryPickerOverlay` 原版和风剧本选择界面（复用 `image/select_normal.png` / `select_on.png` 与内嵌 SC Bold 字体，`hitThreshold = 256` 透传右键返回标题）；`_SCMStoryApp.open(targetStoryId = void)` 改为通过 `engine.loadManifest()` 读取 `stories/manifest.json` 中全部启用且非 `_steam_preview_*` 的剧本——单剧本直启、多剧本弹出选择菜单（支持 `↑↓` 选择、`←→`/按钮翻页、鼠标悬停/点击、`Enter`/左键启动、`Esc`/右键返回标题）；关闭或进入剧本时完整释放选择器图层与纹理，零泄漏。
+### Fixed
+- 修复实机进入自定义模式时硬编码加载 `stories/demo/story.json`、无法选择新建自定义剧本的问题。
+### Tested
+- `main.tjs` TJS2 静态与编码审计通过（UTF-16LE BOM `fffe`，无 `finally`/`\ufeff`/`lastIndexOf`/裸 `new Layer(`）；全量自动化测试 **80/80 PASS**（Node.js `32/32` + Python `48/48`）；干净交付包审计 `python tools/build_release_package.py --version 0.6.0` → `ok: true`（`100` 文件、`2.379 MB`）。
+- **注意**：需重启一次正在运行的《千恋＊万花》后生效。
+
 ### [2026-12-24] 全面代码审查、去冗余、性能优化、检查器重构与角色缩放 Bug 修复
 ### Fixed
 - **彻底修复角色缩放全链路 Bug**：
