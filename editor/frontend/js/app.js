@@ -10,20 +10,13 @@ import { mountDebugWorkspace } from "../components/debug_workspace.js";
 import { mountSettingsWorkspace } from "../components/settings_workspace.js";
 import { mountInspectorDrawer } from "../components/inspector_drawer.js";
 import { mountCommandPalette } from "../components/command_palette.js";
+import { esc } from "./utils.js";
 
 const store = createStore();
 const toastContainer = document.getElementById("toast-container");
 const modalBackdrop = document.getElementById("modal-backdrop");
 const modalDialog = document.getElementById("modal-dialog");
 const importInput = document.getElementById("import-json-input");
-
-function esc(s) {
-  return String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
 
 function toast(msg, kind = "info") {
   const el = document.createElement("div");
@@ -89,9 +82,11 @@ async function openStory(storyId) {
   try {
     const data = await api.loadStory(storyId);
     store.loadStoryPayload(data);
-    await refreshFavorites();
-    await refreshAssetCategories();
-    await refreshAssets();
+    await Promise.all([
+      refreshFavorites(),
+      refreshAssetCategories(),
+      refreshAssets(),
+    ]);
     toast(`已加载剧情：${data.story.title || data.storyId} (${data.story.script.length} 块)`, "ok");
   } catch (err) {
     toast(`加载剧情失败：${err.message}`, "error");
@@ -873,20 +868,21 @@ store.subscribe((_s, reason) => {
 });
 syncActiveView();
 
-// Initial data load
+// Initial data load (parallel independent fetches, story-scoped data loads inside openStory)
 (async () => {
   try {
-    await refreshCatalog();
-    await refreshCustomAssets();
-    await refreshFavorites();
-    await refreshRecent();
-    await refreshPreviewStatus();
-    await refreshAssetCategories();
-    await refreshAssets();
-    await refreshStoryList();
+    await Promise.all([
+      refreshCatalog(),
+      refreshCustomAssets(),
+      refreshRecent(),
+      refreshPreviewStatus(),
+      refreshStoryList(),
+    ]);
     if (store.state.stories.length > 0) {
       const preferred = store.state.stories.find((s) => s.id === "demo") || store.state.stories[0];
       await openStory(preferred.id);
+    } else {
+      await Promise.all([refreshFavorites(), refreshAssetCategories(), refreshAssets()]);
     }
     await initOfficialIntegration();
   } catch (err) {

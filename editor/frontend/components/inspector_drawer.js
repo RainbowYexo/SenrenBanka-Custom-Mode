@@ -1,14 +1,7 @@
 // Right Dock Drawer + Narrow Vertical Rail (LetsGal Studio layout)
 // Hosts persistent Inspector pane (never destroyed during typing) | Diagnostics | Bidirectional JSON
 import { mountPropertyPanel } from "./property_panel.js";
-
-function esc(s) {
-  return String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
+import { esc } from "../js/utils.js";
 
 export function mountInspectorDrawer(drawerEl, railEl, resizerEl, store, actions) {
   drawerEl.innerHTML = `

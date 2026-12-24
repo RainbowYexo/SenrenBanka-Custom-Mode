@@ -1,13 +1,6 @@
 // LetsGal Studio Settings Workspace (Display/Theme, Project Info, Shortcuts, Environment)
 import { getNodeLabels } from "../js/graph_model.js";
-
-function esc(s) {
-  return String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
+import { esc } from "../js/utils.js";
 
 const PALETTES = [
   { id: "white_album", name: "白学家", light: "#f7f8fa", dark: "#15191f", accent: "#10b981" },

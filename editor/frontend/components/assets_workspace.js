@@ -2,21 +2,7 @@
 // Strictly uses read-only original_asset_catalog.json + controlled KiriKiriZ preview bridge.
 import { computeAssetUsageMap, getAssetUsage } from "../js/script_model.js";
 import { canBindAssetToNode } from "../js/graph_model.js";
-
-function esc(s) {
-  return String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
-
-const CHAR_COLORS = ["#e8799a", "#38bdf8", "#a78bfa", "#10b981", "#f59e0b", "#fb7185", "#2dd4bf"];
-function charColor(cid) {
-  let h = 0;
-  for (let i = 0; i < String(cid).length; i++) h = (h * 31 + String(cid).charCodeAt(i)) >>> 0;
-  return CHAR_COLORS[h % CHAR_COLORS.length];
-}
+import { charColor, clampScale, esc, sanitizeCharId as sanitizeCharIdClient } from "../js/utils.js";
 
 const TYPE_ICON = {
   background: "🖼",
@@ -46,10 +32,6 @@ const SUBVIEW_CUSTOM_CAT = {
   se: "se",
   voice: "voice",
 };
-
-function sanitizeCharIdClient(raw) {
-  return String(raw || "").trim().replace(/[^a-zA-Z0-9_-]/g, "_").replace(/^[_-]+|[_-]+$/g, "");
-}
 
 const STATUS_LABELS = {
   render_verified: "已渲染/播放",
@@ -912,12 +894,12 @@ export function mountAssetsWorkspace(rootEl, store, actions) {
               <div style="font-size:11px;color:var(--text-dim);margin:4px 0 8px;font-family:var(--font-mono);">
                 当前绑定：${esc(boundCustomImg || "(未绑定图片)")}
               </div>
-              <div style="display:grid;grid-template-columns:120px 1fr auto;gap:6px;align-items:center;">
-                <input id="cm-add-face-name" type="text" placeholder="拆分名 (smile)" style="font-size:11.5px;" />
-                <select id="cm-add-face-img" style="font-size:11.5px;">
+              <div style="display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:6px;align-items:center;">
+                <input id="cm-add-face-name" type="text" placeholder="拆分名 (smile)" style="font-size:11.5px;min-width:0;" />
+                <select id="cm-add-face-img" style="font-size:11.5px;min-width:0;width:100%;">
                   ${customCharImages.map((im) => `<option value="${esc(im.relPath)}" ${im.relPath === boundCustomImg ? "selected" : ""}>${esc(im.relPath)}</option>`).join("") || '<option value="">请先导入立绘图片</option>'}
                 </select>
-                <button id="cm-add-face-btn" class="btn btn-sm">+ 添加/绑定</button>
+                <button id="cm-add-face-btn" class="btn btn-sm" style="white-space:nowrap;">+ 添加/绑定</button>
               </div>
               <div style="margin-top:8px;display:flex;align-items:center;gap:8px;">
                 <button id="cm-upload-split-btn" class="btn btn-xs btn-primary">+ 上传新立绘并绑定到当前服装</button>
@@ -941,11 +923,18 @@ export function mountAssetsWorkspace(rootEl, store, actions) {
                   </select>
                 </div>
               </div>
-              <div class="form-row-2">
-                <div class="form-row"><label>默认缩放</label><input id="cm-inp-scale" type="number" step="0.05" value="${esc(metaScale)}" /></div>
-                <div class="form-row"><label>默认 Z 层级</label><input id="cm-inp-z" type="number" value="${esc(metaZ)}" /></div>
+              <div class="form-row">
+                <label>默认缩放（1.0 = 舞台标准高度 86%）</label>
+                <div class="pp-slider-row">
+                  <input id="cm-inp-scale-range" type="range" min="0.2" max="2.0" step="0.05" value="${esc(Math.max(0.2, Math.min(2.0, clampScale(metaScale, 1))))}" />
+                  <input id="cm-inp-scale" type="number" min="0.1" max="3.0" step="0.05" value="${esc(clampScale(metaScale, 1))}" />
+                  <span id="cm-inp-scale-pct" class="pp-slider-pct">${Math.round(clampScale(metaScale, 1) * 100)}%</span>
+                </div>
               </div>
-              ${isCustomChar ? `<div class="form-row"><label>垂直偏移 offsetY (像素，可选)</label><input id="cm-inp-offsety" type="number" value="${esc(metaOffsetY)}" placeholder="默认 24" /></div>` : ""}
+              <div class="form-row-2">
+                <div class="form-row"><label>默认 Z 层级</label><input id="cm-inp-z" type="number" value="${esc(metaZ)}" /></div>
+                ${isCustomChar ? `<div class="form-row"><label>垂直偏移 offsetY (px)</label><input id="cm-inp-offsety" type="number" value="${esc(metaOffsetY)}" placeholder="24" /></div>` : `<div></div>`}
+              </div>
               <button id="cm-save-meta" class="btn btn-sm btn-primary">应用角色属性</button>
             </div>
           ` : ""}
@@ -1508,10 +1497,25 @@ export function mountAssetsWorkspace(rootEl, store, actions) {
         actions.toast(`已将 ${activeCharId} 注册到当前剧本${offMeta?.standSpec ? "（含完整立绘差分配置）" : ""}`, "ok");
         render();
       });
+      const cmScaleRange = rootEl.querySelector("#cm-inp-scale-range");
+      const cmScaleNum = rootEl.querySelector("#cm-inp-scale");
+      const cmScalePct = rootEl.querySelector("#cm-inp-scale-pct");
+      cmScaleRange?.addEventListener("input", () => {
+        const v = clampScale(cmScaleRange.value, 1);
+        if (cmScaleNum) cmScaleNum.value = String(v);
+        if (cmScalePct) cmScalePct.textContent = `${Math.round(v * 100)}%`;
+      });
+      cmScaleNum?.addEventListener("input", () => {
+        const n = Number(cmScaleNum.value);
+        if (!Number.isFinite(n) || n <= 0) return;
+        const v = clampScale(n, 1);
+        if (cmScaleRange) cmScaleRange.value = String(Math.max(0.2, Math.min(2.0, v)));
+        if (cmScalePct) cmScalePct.textContent = `${Math.round(v * 100)}%`;
+      });
       rootEl.querySelector("#cm-save-meta")?.addEventListener("click", async () => {
         const newName = rootEl.querySelector("#cm-inp-name")?.value?.trim() || activeCharId;
         const newPos = rootEl.querySelector("#cm-inp-pos")?.value || "center";
-        const newScale = Number(rootEl.querySelector("#cm-inp-scale")?.value) || 1;
+        const newScale = clampScale(rootEl.querySelector("#cm-inp-scale")?.value, 1);
         const newZ = Number(rootEl.querySelector("#cm-inp-z")?.value) || 20;
         const offYStr = rootEl.querySelector("#cm-inp-offsety")?.value;
         const customMeta = getCustomCharById(activeCharId);

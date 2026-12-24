@@ -202,3 +202,47 @@ test("18-19. unsaved in-memory edit reflected immediately & breakpoints stripped
   const parsed = JSON.parse(exported.slice(1));
   assert.equal("breakpoints" in parsed.script[5], false);
 });
+
+test("20. preview engine clamps character scale, resets after hide, and resolves custom expression image", () => {
+  const story = {
+    schemaVersion: 1,
+    id: "scale_expr_test",
+    characters: {
+      alice: {
+        id: "alice",
+        name: "Alice",
+        source: "custom",
+        defaultScale: 0.9,
+        defaultDress: "casual",
+        dresses: {
+          casual: {
+            normal: "characters/alice_normal.png",
+            smile: "characters/alice_smile.png",
+          },
+        },
+      },
+    },
+    script: [
+      { type: "character", charId: "alice", action: "show", source: "custom" },
+      { type: "expression", charId: "alice", expression: "smile" },
+      { type: "character", charId: "alice", action: "show", scale: -2 },
+      { type: "character", charId: "alice", action: "show", scale: 0.5 },
+      { type: "character", charId: "alice", action: "hide" },
+      { type: "character", charId: "alice", action: "show", source: "custom" },
+    ],
+  };
+  const eng = createPreviewEngine();
+  eng.loadStory(story);
+  eng.stepOne();
+  assert.equal(eng.state.currentCharacterStates.alice.scale, 0.9);
+  eng.stepOne();
+  assert.equal(eng.state.currentCharacterStates.alice.src, "characters/alice_smile.png");
+  eng.stepOne();
+  assert.equal(eng.state.currentCharacterStates.alice.scale, 0.9);
+  eng.stepOne();
+  assert.equal(eng.state.currentCharacterStates.alice.scale, 0.5);
+  eng.stepOne();
+  assert.equal(eng.state.currentCharacterStates.alice, undefined);
+  eng.stepOne();
+  assert.equal(eng.state.currentCharacterStates.alice.scale, 0.9);
+});

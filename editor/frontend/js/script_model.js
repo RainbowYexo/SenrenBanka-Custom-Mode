@@ -1,5 +1,6 @@
 // Pure-JS Script Outline, WYSIWYG Stage Snapshot, Narrative Analysis & Asset Usage Core
 // Zero DOM dependencies — unit-testable directly via `node --test`.
+import { clampScale } from "./utils.js";
 
 function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
@@ -417,13 +418,19 @@ export function computeStageSnapshotAt(story, targetIdx, { inheritPrevious = tru
               const effSrc = effSource === "custom"
                 ? _resolveCustomCharSrc(meta, effDress, effExpr, node.src || node.image || "", prev.src || "")
                 : (node.src || prev.src || "");
+              const defScale = clampScale(meta.defaultScale, 1);
+              const hasExplicitScale = node.scale !== undefined && node.scale !== null && Number(node.scale) > 0;
+              const effScale = hasExplicitScale
+                ? clampScale(node.scale, defScale)
+                : (prev.hasExplicitScale ? clampScale(prev.scale, defScale) : defScale);
               currentCharacterStates[cid] = {
                 charId: cid,
                 name: meta.name || prev.name || cid,
                 pos: node.pos || prev.pos || meta.defaultPos || "center",
                 dress: effDress,
                 expression: effExpr,
-                scale: node.scale !== undefined ? Number(node.scale) : (prev.scale ?? meta.defaultScale ?? 1),
+                scale: effScale,
+                hasExplicitScale: hasExplicitScale || Boolean(prev.hasExplicitScale),
                 opacity: node.opacity !== undefined ? Number(node.opacity) : (prev.opacity ?? 255),
                 z: node.z !== undefined ? Number(node.z) : (prev.z ?? meta.defaultZ ?? 20),
                 source: effSource,
@@ -450,7 +457,8 @@ export function computeStageSnapshotAt(story, targetIdx, { inheritPrevious = tru
             name: meta.name || cid,
             pos: meta.defaultPos || "center",
             dress: meta.stand?.defaultDress || meta.defaultDress || "default",
-            scale: meta.defaultScale ?? 1,
+            scale: clampScale(meta.defaultScale, 1),
+            hasExplicitScale: false,
             opacity: 255,
             z: meta.defaultZ ?? 20,
             source: meta.source || "original",

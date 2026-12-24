@@ -6,6 +6,37 @@
 
 > 本次版本汇总自 `0.5.5` 以来全部演进内容，并统一将引擎、编辑器、测试与交付包版本号升级至 `0.6.0`。
 
+### [2026-12-24] 全面代码审查、去冗余、性能优化、检查器重构与角色缩放 Bug 修复
+### Fixed
+- **彻底修复角色缩放全链路 Bug**：
+  - `SenrenBankaCustomMod/engine/RenderAdapter.tjs`：`loadLayerImage()` 新增 `targetBaseHeight = 0` 归一化参数（默认 `0` 向后兼容）；自定义立绘按舞台高度 `86%`（1080p 下 `929px`）基准归一化，彻底解决高分辨率立绘在实机中放大至 `200%` 裁头及不同差分尺寸跳变问题；缩放路径显式重置 `face = dfAuto; holdAlpha = false;` 并将 `new Layer` 改为 `new global.Layer`；缩放值夹紧 `[0.05, 5.0]`。
+  - `SenrenBankaCustomMod/engine/OriginalAssetAdapter.tjs`：`renderStandToLayer()` 夹紧 `scaleX`/`scaleY` 至 `[0.05, 5.0]`，防止 `<= 0` 生成 `1×1` 不可见图层。
+  - `SenrenBankaCustomMod/engine/CharacterManager.tjs`：新增 `_clampScale()` 与 `_getCustomBaseHeight()`；**先解析缩放再计算 `positionY`**（`offsetY` 随 `scaleY` 等比缩放）；引入 `hasExplicitScale` 标志并在 `hide`/`clearAll` 中重置，避免隐藏后重新登场沿用旧缩放覆盖 `meta.defaultScale`。
+  - `SenrenBankaCustomMod/engine/AssetPreviewBridge.tjs`：`_handleRenderStage()` 夹紧传入的 `cd.scale`。
+  - `editor/frontend/js/script_model.js`、`preview/preview_engine.js`、`preview/preview_renderer.js`、`editor/frontend/css/editor.css`：统一使用 `clampScale()` 与 `hasExplicitScale`；补齐 `preview_engine.js` 自定义角色 `expression` 的 `dresses[dress][expression]` 图片解析；`captureStagePng()` 按角色实际 `scale` 与 `opacity` 绘制；`.pv-char-card` 补充 `transform-origin: bottom center`。
+- 修复 `property_panel.js` 对 `say` 节点点击服装/拆分胶囊会污染写入 `dress`/`expression`/`src` 的问题（改为在当前对白前安全插入 `expression` 节点）。
+- 修复 `editor.css` `.mut-row` 网格列数错位（`1fr 56px 1fr auto`）以及 `assets_workspace.js` 角色管理页 `表情 / 差分拆分` 下拉框溢出重叠 `+ 添加/绑定` 按钮的问题。
+### Changed
+- **特别重构检查器交互逻辑**（`editor/frontend/components/property_panel.js` + `editor/frontend/css/editor.css`）：
+  - 对齐失效样式类为 `.prop-group` / `.prop-group-title` / `.choice-opt-card` / `.choice-opt-head` / `.error-field-highlight`。
+  - 顶部改为紧凑单行头栏（类型徽章 + `#序号/总数` + 图标快捷操作）；低频项（节点 ID/标签、角色全局默认设置、语音/高级立绘/取消高亮选项）收入可折叠 `<details class="pp-details">`。
+  - `action`、`pos`、`source`/`voiceSource`、`scope` 改为分段按钮并按动作动态显隐无关字段（`hide`/`clearAll`/`stop`/`pause` 等）。
+  - 立绘缩放升级为滑块 (`0.2`–`2.0`) + 小数输入 (`step="0.05"`, 忽略 `"0"`/`"0."` 中间态) + 百分比 + 快捷预设 (`0.5×`/`0.75×`/`1×`/`1.25×`/`跟随默认`) 与独立覆盖提示；透明度与音量同步升级为滑块联动控件；`character`/`expression` 节点新增服装与表情快捷胶囊。
+  - 全输入框补齐 IME 组合保护并在重绘时保留检查器滚动位置；`assets_workspace.js` 角色管理默认缩放同步升级为滑块联动控件。
+- **清除冗余代码与死文件**：
+  - 删除 5 个零引用的早期前端遗留文件：`editor/frontend/components/asset_browser.js`、`diagnostics_panel.js`、`toolbar.js`、`editor/frontend/js/asset_browser.js`、`editor/frontend/js/preview/preview_controls.js`。
+  - 新增零 DOM 共享工具模块 `editor/frontend/js/utils.js`，统一收敛全仓重复的 `esc()`、`charColor()`、`clampScale()`、`parseOptionalScale()`、`sanitizeCharId()`、`parseSmartValue()`、`formatSmartValue()`。
+  - 清理 `store.js` 未使用的死状态（`assetStudioOpen`、`officialAssetsResult`、`diagTab`）。
+- **前后端性能优化**：
+  - `store.js` 仅在数据变更事件上调用 `syncDirty()`；`top_nav.js` 忽略高频选中/素材事件避免无谓重建顶栏底栏；`app.js` 改为并行启动请求消除重复刷新瀑布流。
+  - `script_workspace.js` 缓存 `buildScriptOutline()` 并在选中切换时原地切换 `.active`；`nodeEdit` 支持非对白卡片主体原地刷新（含立绘缩放徽章）；`openTabMenu()` 支持自定义角色拆分表情；`演出状态` 页签补充 `⌖` 定位来源按钮。
+  - `editor/server/asset_api.py` 为 `get_catalog_path_index()`、`_load_prefs()`、`_load_custom_meta()` 增加基于 `mtime_ns` 的缓存，并为 `list_custom_assets()` 增加 `(relPath, mtime_ns, size)` 图片宽高缓存。
+### Tested
+- 自动化测试套件：**80/80 PASS**（Python `48/48 OK` + Node.js `32/32 PASS`），新增缩放夹紧/继承/重置、`expression` 自定义立绘切换、`asset_api` mtime 缓存隔离与死文件移除断言。
+- 干净交付包审计 `python tools/build_release_package.py --version 0.6.0`：`ok: true`（`100` 文件、`2.338 MB`，零违禁/私密/硬编码路径命中）；TJS2 编码审计 `15/15` UTF-16LE BOM。
+- 真实浏览器 E2E QA（`http://127.0.0.1:18450/`，`0` 控制台错误、`0` HTTP ≥ 400）：验证新版检查器紧凑头栏、分段按钮动态显隐、缩放滑块/预设/中间态 `0.` 保护、全局默认折叠区、`say` 节点安全插入 `expression` 提示及角色管理默认缩放滑块全部通过，未改动磁盘 `demo/story.json`。
+- **注意**：`RenderAdapter.tjs` / `OriginalAssetAdapter.tjs` / `CharacterManager.tjs` / `AssetPreviewBridge.tjs` 的缩放修复需重启一次正在运行的 `SenrenBanka.exe` 才会在实机内存中生效。
+
 ### [2026-12-22] 自定义素材分区同步与角色服装/拆分管理、检查器同步编辑、纯文本稿纸双击编辑与双色高亮
 ### Added
 - **自定义角色注册与服装/拆分 CRUD**：

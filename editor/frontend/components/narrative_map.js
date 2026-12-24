@@ -2,14 +2,7 @@
 // 5 Sub-views: Story Map | Blueprint (node_workspace.js) | Variables | Route Analysis | Static Check
 import { analyzeNarrative } from "../js/script_model.js";
 import { mountNodeWorkspace } from "./node_workspace.js";
-
-function esc(s) {
-  return String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
+import { esc } from "../js/utils.js";
 
 function edgeColor(kind) {
   if (kind === "choice") return "#a78bfa";

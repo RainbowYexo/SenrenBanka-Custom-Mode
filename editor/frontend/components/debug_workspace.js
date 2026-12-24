@@ -5,14 +5,7 @@ import { createPreviewBridge } from "../js/preview/preview_bridge.js";
 import { createPreviewRenderer } from "../js/preview/preview_renderer.js";
 import { clonePreviewState } from "../js/preview/preview_state.js";
 import { getNodeUid } from "../js/graph_model.js";
-
-function esc(s) {
-  return String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
+import { esc } from "../js/utils.js";
 
 const STATUS_BADGES = {
   idle:       ["空闲", "badge-muted"],

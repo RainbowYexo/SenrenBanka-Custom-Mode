@@ -1,13 +1,6 @@
 // 16:9 (1920x1080 proportional) Real KiriKiriZ Live Stage Renderer + Honest Simulation Fallback
 import { api } from "../api.js";
-
-function esc(s) {
-  return String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
+import { clampScale, esc } from "../utils.js";
 
 function posPercent(pos) {
   if (pos === "left") return "22%";
@@ -33,7 +26,7 @@ function buildStagePayload(state, storyCharacters = {}) {
       pos: c.pos || "center",
       dress: c.dress || "default",
       expression: c.expression || "normal",
-      scale: Number(c.scale ?? 1),
+      scale: clampScale(c.scale, 1),
       opacity: Number(c.opacity ?? 255),
       z: Number(c.z ?? 20),
       source: c.source || "original",
@@ -141,10 +134,10 @@ export function createPreviewRenderer(stageEl, bridge, callbacks, storeRef = nul
 
     const charsHtml = charImgs.map(({ c, res }) => {
       const op = Math.max(0, Math.min(1, Number(c.opacity ?? 255) / 255));
-      const sc = Number(c.scale ?? 1);
+      const sc = clampScale(c.scale, 1);
       const style = `left:${posPercent(c.pos)};z-index:${c.z ?? 20};opacity:${op};transform:translateX(-50%) scale(${sc});`;
       if (res.ok) {
-        return `<img class="pv-char-img" src="${esc(res.url)}" style="${style}" alt="${esc(c.name)}" title="${esc(`${c.name} · ${c.dress} · ${c.expression}`)}" />`;
+        return `<img class="pv-char-img" src="${esc(res.url)}" data-char-scale="${sc}" data-char-opacity="${op}" style="${style}" alt="${esc(c.name)}" title="${esc(`${c.name} · ${c.dress} · ${c.expression} · ${Math.round(sc * 100)}%`)}" />`;
       }
       return `
         <div class="pv-char-card" style="${style}">
@@ -282,10 +275,15 @@ export function createPreviewRenderer(stageEl, bridge, callbacks, storeRef = nul
     for (const img of charImgs) {
       if (!img.complete || img.naturalWidth === 0) continue;
       const pct = parseFloat(img.style.left) || 50;
-      const chH = 620;
+      const sc = clampScale(img.dataset.charScale ?? 1, 1);
+      const op = Math.max(0, Math.min(1, Number(img.dataset.charOpacity ?? 1)));
+      const chH = H * 0.86 * sc;
       const chW = (img.naturalWidth / img.naturalHeight) * chH;
       const dx = (pct / 100) * W - chW / 2;
+      ctx.save();
+      ctx.globalAlpha = op;
       ctx.drawImage(img, dx, H - chH, chW, chH);
+      ctx.restore();
     }
 
     // Top-left coral chapter ribbon

@@ -81,7 +81,6 @@ export function createStore() {
     dirtyEditor: false,
     zoom: 1.0,
     canvasSearch: "",
-    diagTab: "diagnostics", // diagnostics | json | vars | assets
     jsonView: "node",       // node | story | editor
     catalog: { total: 0, filtered: 0, countsByType: {}, countsByStatus: {}, characters: [], items: [] },
     customAssets: { total: 0, countsByCategory: {}, characters: [], items: [] },
@@ -104,8 +103,6 @@ export function createStore() {
       characterCount: 0,
     },
     officialCharacters: [],
-    officialAssetsResult: { ok: false, total: 0, filtered: 0, page: 1, pageSize: 40, totalPages: 1, items: [] },
-    assetStudioOpen: false,
     activeDebugIndex: null,
     previewProgressIndex: 0,
     highlightErrorField: null,
@@ -164,8 +161,12 @@ export function createStore() {
     }
   }
 
+  const DIRTY_REASONS = new Set([
+    "nodeEdit", "inlineEdit", "structureChange", "layout", "viewport",
+    "assetApplied", "jsonApplied", "history", "storyMeta", "storyLoaded",
+  ]);
   function emit(reason = "update") {
-    if (reason !== "layoutDrag" && reason !== "viewportPan" && reason !== "catalog" && reason !== "customAssets" && reason !== "moduleChange" && reason !== "uiPrefs") {
+    if (DIRTY_REASONS.has(reason)) {
       syncDirty();
     }
     for (const fn of listeners) fn(state, reason);

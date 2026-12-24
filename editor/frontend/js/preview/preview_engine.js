@@ -1,6 +1,28 @@
 // Zero-DOM StoryEngine.tjs + VariableManager.tjs parity simulator (Stage 5-4)
 // Directly unit-testable via `node --test`. Reads unsaved in-memory story objects without mutating them.
 import { clonePreviewState, createInitialPreviewState, deepClonePreview } from "./preview_state.js";
+import { clampScale } from "../utils.js";
+
+function _resolveCustomCharImg(meta, dress, expr, explicitSrc = "", prevSrc = "") {
+  if (explicitSrc) return explicitSrc;
+  const d = dress || meta?.defaultDress || "default";
+  const e = expr || meta?.defaultExpression || "normal";
+  const dresses = meta?.dresses;
+  if (dresses && typeof dresses === "object") {
+    const byDress = dresses[d];
+    if (byDress && typeof byDress === "object") {
+      if (byDress[e]) return byDress[e];
+      if (byDress.normal) return byDress.normal;
+      const first = Object.values(byDress).find((v) => typeof v === "string" && v);
+      if (first) return first;
+    }
+    if (dresses.default && typeof dresses.default === "object") {
+      if (dresses.default[e]) return dresses.default[e];
+      if (dresses.default.normal) return dresses.default.normal;
+    }
+  }
+  return meta?.image || prevSrc || "";
+}
 
 const MAX_REWIND_SNAPSHOTS = 200;
 const MAX_TRACE_ENTRIES = 500;
@@ -364,17 +386,29 @@ export function createPreviewEngine({ maxSyncSteps = 200, resolveNodeUid = null 
         }
         const meta = story?.characters?.[cid] || {};
         const prev = state.currentCharacterStates[cid] || {};
+        const effDress = node.dress || prev.dress || meta.stand?.defaultDress || meta.defaultDress || "default";
+        const effExpr = node.expression || prev.expression || meta.defaultExpression || "normal";
+        const effSource = node.source || meta.source || (node.src ? "custom" : "original");
+        const effSrc = effSource === "custom"
+          ? _resolveCustomCharImg(meta, effDress, effExpr, node.src || node.image || "", prev.src || "")
+          : (node.src || prev.src || "");
+        const defScale = clampScale(meta.defaultScale, 1);
+        const hasExplicitScale = node.scale !== undefined && node.scale !== null && Number(node.scale) > 0;
+        const effScale = hasExplicitScale
+          ? clampScale(node.scale, defScale)
+          : (prev.hasExplicitScale ? clampScale(prev.scale, defScale) : defScale);
         state.currentCharacterStates[cid] = {
           charId: cid,
           name: meta.name || prev.name || cid,
           pos: node.pos || prev.pos || meta.defaultPos || "center",
-          dress: node.dress || prev.dress || meta.stand?.defaultDress || "default",
-          expression: node.expression || prev.expression || "normal",
-          scale: node.scale !== undefined ? Number(node.scale) : (prev.scale ?? meta.defaultScale ?? 1),
+          dress: effDress,
+          expression: effExpr,
+          scale: effScale,
+          hasExplicitScale: hasExplicitScale || Boolean(prev.hasExplicitScale),
           opacity: node.opacity !== undefined ? Number(node.opacity) : (prev.opacity ?? 255),
           z: node.z !== undefined ? Number(node.z) : (prev.z ?? meta.defaultZ ?? 20),
-          source: node.source || meta.source || "original",
-          src: node.src || prev.src || "",
+          source: effSource,
+          src: effSrc,
         };
         return { res: "continue", target: "" };
       }
@@ -392,17 +426,26 @@ export function createPreviewEngine({ maxSyncSteps = 200, resolveNodeUid = null 
           charId: cid,
           name: meta.name || cid,
           pos: meta.defaultPos || "center",
-          dress: meta.stand?.defaultDress || "default",
-          scale: meta.defaultScale ?? 1,
+          dress: meta.stand?.defaultDress || meta.defaultDress || "default",
+          scale: clampScale(meta.defaultScale, 1),
+          hasExplicitScale: false,
           opacity: 255,
           z: meta.defaultZ ?? 20,
           source: meta.source || "original",
           src: "",
         };
+        const effDress = node.dress || prev.dress;
+        const effExpr = node.expression || prev.expression || "normal";
+        const effSource = node.source || prev.source || meta.source || "original";
+        const effSrc = effSource === "custom"
+          ? _resolveCustomCharImg(meta, effDress, effExpr, node.src || node.image || "", prev.src || "")
+          : (node.src || prev.src || "");
         state.currentCharacterStates[cid] = {
           ...prev,
-          ...(node.dress ? { dress: node.dress } : {}),
-          expression: node.expression || prev.expression || "normal",
+          dress: effDress,
+          expression: effExpr,
+          source: effSource,
+          src: effSrc,
         };
         return { res: "continue", target: "" };
       }

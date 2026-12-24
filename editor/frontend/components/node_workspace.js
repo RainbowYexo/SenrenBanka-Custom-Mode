@@ -9,14 +9,7 @@ import {
   getNodeUid,
   validateConnection,
 } from "../js/graph_model.js";
-
-function esc(s) {
-  return String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
+import { esc } from "../js/utils.js";
 
 function summarizeNode(node) {
   if (!node) return "";

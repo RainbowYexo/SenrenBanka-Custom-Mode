@@ -93,6 +93,11 @@ SEARCH_ALIASES: dict[str, tuple[str, ...]] = {
 
 _catalog_cache: dict[str, Any] | None = None
 _catalog_mtime_ns: int = -1
+_catalog_path_index_cache: dict[str, dict[str, Any]] | None = None
+_catalog_path_index_mtime_ns: int = -1
+_prefs_cache: dict[str, tuple[int, dict[str, Any]]] = {}
+_custom_meta_cache: dict[str, tuple[int, dict[str, Any]]] = {}
+_img_size_cache: dict[tuple[str, int, int], tuple[int, int]] = {}
 
 
 def _now_iso() -> str:
@@ -147,7 +152,12 @@ def _load_prefs(prefs_path: Path | None = None) -> dict[str, Any]:
     target = prefs_path or USER_PREFS_PATH
     if not target.exists():
         return _default_prefs()
+    tkey = str(target.resolve())
     try:
+        mtime_ns = target.stat().st_mtime_ns
+        cached = _prefs_cache.get(tkey)
+        if cached is not None and cached[0] == mtime_ns:
+            return json.loads(json.dumps(cached[1], ensure_ascii=False))
         data = json.loads(target.read_text(encoding="utf-8-sig"))
         if not isinstance(data, dict):
             return _default_prefs()
@@ -158,7 +168,8 @@ def _load_prefs(prefs_path: Path | None = None) -> dict[str, Any]:
         rec.setdefault("assets", [])
         rec.setdefault("audio", [])
         rec.setdefault("characters", [])
-        return data
+        _prefs_cache[tkey] = (mtime_ns, data)
+        return json.loads(json.dumps(data, ensure_ascii=False))
     except (json.JSONDecodeError, OSError):
         return _default_prefs()
 
@@ -174,6 +185,10 @@ def _save_prefs(data: dict[str, Any], prefs_path: Path | None = None) -> None:
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, target)
+    try:
+        _prefs_cache[str(target.resolve())] = (target.stat().st_mtime_ns, json.loads(raw.decode("utf-8")))
+    except OSError:
+        _prefs_cache.pop(str(target.resolve()), None)
 
 
 def get_favorites(story_id: str = "", prefs_path: Path | None = None) -> dict[str, Any]:
@@ -260,12 +275,17 @@ def record_recent(kind: str, payload: dict[str, Any], prefs_path: Path | None = 
 
 
 def get_catalog_path_index() -> dict[str, dict[str, Any]]:
+    global _catalog_path_index_cache, _catalog_path_index_mtime_ns
     data = _load_raw_catalog()
+    if _catalog_path_index_cache is not None and _catalog_path_index_mtime_ns == _catalog_mtime_ns:
+        return _catalog_path_index_cache
     index: dict[str, dict[str, Any]] = {}
     for entry in data.get("assets", []):
         sp = entry.get("storagePath")
         if isinstance(sp, str) and sp:
             index[sp.replace("\\", "/")] = entry
+    _catalog_path_index_cache = index
+    _catalog_path_index_mtime_ns = _catalog_mtime_ns
     return index
 
 
@@ -695,14 +715,20 @@ def _load_custom_meta(meta_path: Path | None = None) -> dict[str, Any]:
     target = meta_path or CUSTOM_META_PATH
     if not target.exists():
         return {"schemaVersion": 1, "items": {}, "characters": {}}
+    tkey = str(target.resolve())
     try:
+        mtime_ns = target.stat().st_mtime_ns
+        cached = _custom_meta_cache.get(tkey)
+        if cached is not None and cached[0] == mtime_ns:
+            return json.loads(json.dumps(cached[1], ensure_ascii=False))
         data = json.loads(target.read_text(encoding="utf-8-sig"))
         if isinstance(data, dict):
             if not isinstance(data.get("items"), dict):
                 data["items"] = {}
             if not isinstance(data.get("characters"), dict):
                 data["characters"] = {}
-            return data
+            _custom_meta_cache[tkey] = (mtime_ns, data)
+            return json.loads(json.dumps(data, ensure_ascii=False))
     except (OSError, json.JSONDecodeError):
         pass
     return {"schemaVersion": 1, "items": {}, "characters": {}}
@@ -916,6 +942,10 @@ def _save_custom_meta(data: dict[str, Any], meta_path: Path | None = None) -> No
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, target)
+    try:
+        _custom_meta_cache[str(target.resolve())] = (target.stat().st_mtime_ns, json.loads(raw.decode("utf-8")))
+    except OSError:
+        _custom_meta_cache.pop(str(target.resolve()), None)
 
 
 def _decode_upload_bytes(item: dict[str, Any]) -> bytes:
@@ -1179,14 +1209,21 @@ def list_custom_assets(
         eff_cat = str(m.get("category") or inferred_cat)
         counts_by_cat[eff_cat] += 1
 
+        st_file = p.stat()
         width = int(m.get("width") or 0)
         height = int(m.get("height") or 0)
         if fkind == "image" and (width == 0 or height == 0):
-            try:
-                with Image.open(p) as img:
-                    width, height = img.size
-            except Exception:
-                pass
+            skey = (rel, st_file.st_mtime_ns, st_file.st_size)
+            cached_sz = _img_size_cache.get(skey)
+            if cached_sz is not None:
+                width, height = cached_sz
+            else:
+                try:
+                    with Image.open(p) as img:
+                        width, height = img.size
+                    _img_size_cache[skey] = (width, height)
+                except Exception:
+                    pass
 
         all_items.append({
             "assetId": f"custom:{rel}",
@@ -1200,7 +1237,7 @@ def list_custom_assets(
             "importedAt": str(m.get("importedAt") or ""),
             "width": width,
             "height": height,
-            "sizeBytes": p.stat().st_size,
+            "sizeBytes": st_file.st_size,
             "ext": ext,
             "format": ext.lstrip("."),
             "kind": fkind,

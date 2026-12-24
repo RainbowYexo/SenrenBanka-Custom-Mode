@@ -196,3 +196,39 @@ test("computeStageSnapshotAt resolves custom character dresses/expressions and s
   assert.equal(store.state.previewProgressIndex, 2);
   assert.equal(store.state.selectedIndex, 1);
 });
+
+test("scale helpers clamp invalid values and stage snapshot tracks default vs override cleanly", async () => {
+  const { clampScale, parseOptionalScale, sanitizeCharId } = await import("../frontend/js/utils.js");
+  assert.equal(clampScale(0, 1), 1);
+  assert.equal(clampScale(-0.5, 1), 1);
+  assert.equal(clampScale("abc", 0.8), 0.8);
+  assert.equal(clampScale(0.01, 1), 0.1);
+  assert.equal(clampScale(99, 1), 3.0);
+  assert.equal(clampScale(0.75, 1), 0.75);
+  assert.equal(parseOptionalScale(""), undefined);
+  assert.equal(parseOptionalScale("0"), null);
+  assert.equal(parseOptionalScale("0."), null);
+  assert.equal(parseOptionalScale("0.55"), 0.55);
+  assert.equal(sanitizeCharId("__alice-1__"), "alice-1");
+
+  const story = {
+    schemaVersion: 1,
+    id: "scale_snap",
+    characters: {
+      bob: { id: "bob", name: "Bob", source: "custom", defaultScale: 0.8, image: "characters/bob.png", dresses: { default: { normal: "characters/bob.png" } } },
+    },
+    script: [
+      { type: "character", charId: "bob", action: "show", source: "custom" },
+      { type: "character", charId: "bob", action: "show", scale: 0.5, source: "custom" },
+      { type: "character", charId: "bob", action: "hide" },
+      { type: "character", charId: "bob", action: "show", source: "custom" },
+      { type: "character", charId: "bob", action: "show", scale: 0, source: "custom" },
+    ],
+  };
+
+  assert.equal(computeStageSnapshotAt(story, 0).currentCharacterStates.bob.scale, 0.8);
+  assert.equal(computeStageSnapshotAt(story, 1).currentCharacterStates.bob.scale, 0.5);
+  assert.equal(computeStageSnapshotAt(story, 3).currentCharacterStates.bob.scale, 0.8);
+  // Zero scale is ignored as invalid override and falls back cleanly
+  assert.equal(computeStageSnapshotAt(story, 4).currentCharacterStates.bob.scale, 0.8);
+});

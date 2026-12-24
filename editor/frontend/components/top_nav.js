@@ -1,12 +1,5 @@
 // Top Single-Line Navigation Bar & Bottom Status Bar (LetsGal Studio layout)
-
-function esc(s) {
-  return String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
+import { esc } from "../js/utils.js";
 
 export function mountTopNav(headerEl, statusBarEl, store, actions) {
   const dropdown = document.getElementById("dropdown-portal");
@@ -231,8 +224,12 @@ export function mountTopNav(headerEl, statusBarEl, store, actions) {
     renderStatusBar();
   }
 
+  const IGNORED_REASONS = new Set([
+    "layoutDrag", "viewportPan", "selection", "edgeSelection",
+    "progressChange", "catalog", "assets", "favorites", "recent", "characterDetail",
+  ]);
   store.subscribe((_s, reason) => {
-    if (reason === "layoutDrag" || reason === "viewportPan") return;
+    if (IGNORED_REASONS.has(reason)) return;
     if (reason === "inlineEdit") {
       updateDirtyBadgeFast();
       return;

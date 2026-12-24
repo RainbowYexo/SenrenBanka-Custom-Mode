@@ -4,22 +4,7 @@ import { NODE_TYPE_META, canBindAssetToNode, getNodeLabels } from "../js/graph_m
 import { buildScriptOutline, computeStageSnapshotAt, findSectionForIndex } from "../js/script_model.js";
 import { createPreviewBridge } from "../js/preview/preview_bridge.js";
 import { createPreviewRenderer } from "../js/preview/preview_renderer.js";
-
-function esc(s) {
-  return String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
-
-const CHAR_COLORS = ["#e8799a", "#38bdf8", "#a78bfa", "#10b981", "#f59e0b", "#fb7185", "#2dd4bf"];
-function charColor(charId) {
-  if (!charId) return "#64748b";
-  let h = 0;
-  for (let i = 0; i < charId.length; i++) h = (h * 31 + charId.charCodeAt(i)) >>> 0;
-  return CHAR_COLORS[h % CHAR_COLORS.length];
-}
+import { charColor, clampScale, esc } from "../js/utils.js";
 
 const TAB_COLUMNS = [
   {
@@ -169,6 +154,21 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
   let editingProseIdx = null;
   let editingProseOriginal = "";
   let proseEditFinished = false;
+  let cachedOutlineStory = null;
+  let cachedOutline = [];
+
+  function getOutline() {
+    const story = store.state.story;
+    if (story !== cachedOutlineStory) {
+      cachedOutlineStory = story;
+      cachedOutline = buildScriptOutline(story);
+    }
+    return cachedOutline;
+  }
+
+  function invalidateOutlineCache() {
+    cachedOutlineStory = null;
+  }
 
   function getProgressIndex() {
     const dbg = store.state.activeDebugIndex;
@@ -288,7 +288,14 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
     const chars = Object.values(store.state.story.characters || {});
     const curCharId = curNode?.charId || chars[0]?.id || "";
     const curChar = store.state.story.characters?.[curCharId];
-    const exprs = Object.keys(curChar?.stand?.expressions || { normal: "01", smile: "02", blush: "08h", surprised: "04" });
+    let exprs = [];
+    if (curChar?.source === "custom" && curChar?.dresses) {
+      const dk = curNode?.dress || curChar.defaultDress || Object.keys(curChar.dresses)[0] || "default";
+      exprs = Object.keys(curChar.dresses[dk] || curChar.dresses.default || {});
+    }
+    if (exprs.length === 0) {
+      exprs = Object.keys(curChar?.stand?.expressions || { normal: "01", smile: "02", blush: "08h", surprised: "04" });
+    }
 
     const renderMenu = (q = "") => {
       const ql = q.trim().toLowerCase();
@@ -448,7 +455,7 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
     if (outlineCollapsed) return;
 
     const st = store.state;
-    const outline = buildScriptOutline(st.story);
+    const outline = getOutline();
     const activeSec = findSectionForIndex(outline, st.selectedIndex ?? 0);
     const ql = outlineSearch.trim().toLowerCase();
     const filtered = outline.filter((s) => !ql || s.title.toLowerCase().includes(ql) || s.label.toLowerCase().includes(ql));
@@ -557,7 +564,7 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
   // --- Render Center Doc Bar & Toolbar ---
   function renderDocBar() {
     const st = store.state;
-    const outline = buildScriptOutline(st.story);
+    const outline = getOutline();
     const activeSec = findSectionForIndex(outline, st.selectedIndex ?? 0);
     docBarEl.innerHTML = `
       ${outlineCollapsed ? `<button id="sw-btn-expand-outline" class="lg-icon-btn" title="展开大纲">»</button>` : ""}
@@ -612,8 +619,159 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
   }
 
   // --- Render Center Block / Prose / JSON ---
-  function renderCardHtml(node, idx, prevNode, st) {
+  function renderCardInnerHtml(node, idx, isCont, st) {
     const meta = NODE_TYPE_META[node.type] || { label: node.type, color: "#888" };
+    const cc = charColor(node.charId);
+    if (node.type === "say") {
+      return `
+        ${!isCont ? `
+          <div class="lg-say-header">
+            <span class="sw-char-dot" style="width:18px;height:18px;font-size:10px;background:${cc};margin:0;">${esc((node.speaker || node.charId || "?").slice(0, 1))}</span>
+            <span class="lg-speaker-badge" style="--char-color:${cc};">${esc(node.speaker || node.charId || "未命名角色")}</span>
+            ${node.voice ? `<span class="lg-pill">♪ ${esc(node.voice)}</span>` : ""}
+          </div>
+        ` : ""}
+        <textarea class="lg-inline-text" data-inline-idx="${idx}" data-inline-field="text" rows="1" placeholder="输入角色对白...（Enter 连续对白，Tab 插入指令）">${esc(node.text || "")}</textarea>
+      `;
+    }
+    if (node.type === "narrate") {
+      return `<textarea class="lg-inline-text" data-inline-idx="${idx}" data-inline-field="text" rows="1" placeholder="输入旁白叙述...（Enter 新建段落，Tab 切换角色/指令）">${esc(node.text || "")}</textarea>`;
+    }
+    if (node.type === "label") {
+      return `
+        <div class="lg-block-head" style="margin:0;">
+          <span class="lg-block-type-chip" style="color:var(--accent);border-color:var(--accent-border);">🏷 章节标签</span>
+          <strong style="font-family:var(--font-mono);font-size:13px;">*${esc(node.name || "")}</strong>
+        </div>
+      `;
+    }
+    if (node.type === "background") {
+      return `
+        <div class="lg-block-head" style="margin:0;">
+          <span class="lg-block-type-chip">${node.isCg ? "CG 画面" : "背景"}</span>
+          <strong style="font-size:12.5px;">${esc(node.src || node.color || "纯色舞台")}</strong>
+          <div class="lg-block-inline-meta">
+            ${node.diff ? `<span class="lg-pill">差分 ${esc(node.diff)}</span>` : ""}
+            <span class="lg-pill">${esc(node.source || "original")}</span>
+          </div>
+        </div>
+      `;
+    }
+    if (node.type === "transition") {
+      return `
+        <div class="lg-block-head" style="margin:0;">
+          <span class="lg-block-type-chip">转场</span>
+          <strong style="font-size:12.5px;">${esc(node.effect || "fade_in")}</strong>
+          ${node.src ? `<span style="font-size:12px;color:var(--text-muted);">${esc(node.src)}</span>` : ""}
+          <div class="lg-block-inline-meta">
+            <span class="lg-pill">${esc(node.duration ?? 0)}ms</span>
+            ${node.easing ? `<span class="lg-pill">${esc(node.easing)}</span>` : ""}
+          </div>
+        </div>
+      `;
+    }
+    if (node.type === "character" || node.type === "expression") {
+      const charDef = st.story?.characters?.[node.charId];
+      const cname = charDef?.name || node.charId || "角色";
+      const effScale = node.scale !== undefined ? clampScale(node.scale, 1) : null;
+      return `
+        <div class="lg-block-head" style="margin:0;">
+          <span class="lg-block-type-chip">${node.type === "character" ? "立绘" : "表情"}</span>
+          <span class="lg-speaker-badge" style="--char-color:${cc};">${esc(cname)}</span>
+          <div class="lg-block-inline-meta">
+            ${node.action ? `<span class="lg-pill">${esc(node.action)}</span>` : ""}
+            ${node.pos ? `<span class="lg-pill">${esc(node.pos)}</span>` : ""}
+            ${node.dress ? `<span class="lg-pill">${esc(node.dress)}</span>` : ""}
+            ${node.expression ? `<span class="lg-pill" style="color:var(--accent);">${esc(node.expression)}</span>` : ""}
+            ${effScale !== null ? `<span class="lg-pill">${effScale}×</span>` : ""}
+          </div>
+        </div>
+      `;
+    }
+    if (node.type === "audio" || node.type === "sound" || node.type === "voice") {
+      return `
+        <div class="lg-block-head" style="margin:0;">
+          <span class="lg-block-type-chip">${node.type === "audio" ? "BGM" : node.type === "sound" ? "SE" : "语音"}</span>
+          <span style="font-family:var(--font-mono);font-size:12px;">${esc(node.action || "play")} ${esc(node.src || "")}</span>
+          <div class="lg-block-inline-meta">
+            ${node.volume !== undefined ? `<span class="lg-pill">音量 ${node.volume}</span>` : ""}
+            ${node.loop ? `<span class="lg-pill">循环</span>` : ""}
+          </div>
+        </div>
+      `;
+    }
+    if (node.type === "choice") {
+      const opts = Array.isArray(node.options) ? node.options : [];
+      return `
+        <div class="lg-block-head">
+          <span class="lg-block-type-chip" style="color:var(--purple);">⑂ 选项分支</span>
+          <strong style="font-size:12.5px;">${esc(node.prompt || "请做出选择")}</strong>
+        </div>
+        <div class="lg-choice-items">
+          ${opts.map((o, oi) => `
+            <div class="lg-choice-row">
+              <span class="lg-choice-letter">${String.fromCharCode(65 + oi)}</span>
+              <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(o.text || "")}</span>
+              ${o.condition ? `<span class="badge badge-warn">条件</span>` : ""}
+              ${o.target ? `<span class="lg-pill clickable" data-jump-lbl="${esc(o.target)}">→ *${esc(o.target)}</span>` : ""}
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+    if (node.type === "if") {
+      const brs = Array.isArray(node.branches) ? node.branches : [];
+      return `
+        <div class="lg-block-head" style="margin:0;">
+          <span class="lg-block-type-chip" style="color:var(--warn);">⑁ 条件分支</span>
+          <span style="font-size:12px;">${brs.length > 0 ? `${brs.length} 条规则` : "单条件判断"}</span>
+          <div class="lg-block-inline-meta">
+            ${brs.map((b, bi) => b.target ? `<span class="lg-pill clickable" data-jump-lbl="${esc(b.target)}">分支${bi + 1}→*${esc(b.target)}</span>` : "").join("")}
+            ${node.defaultTarget ? `<span class="lg-pill clickable" data-jump-lbl="${esc(node.defaultTarget)}">默认→*${esc(node.defaultTarget)}</span>` : ""}
+          </div>
+        </div>
+      `;
+    }
+    if (node.type === "set") {
+      return `
+        <div class="lg-block-head" style="margin:0;">
+          <span class="lg-block-type-chip">变量赋值</span>
+          <span style="font-family:var(--font-mono);font-size:12px;color:var(--info);">${esc(node.var || "")}</span>
+          <span style="font-family:var(--font-mono);font-size:12px;">${esc(node.op || "=")}</span>
+          <span style="font-family:var(--font-mono);font-size:12px;color:var(--gold);">${esc(node.valueVar ? `$${node.valueVar}` : JSON.stringify(node.value))}</span>
+        </div>
+      `;
+    }
+    if (node.type === "jump") {
+      return `
+        <div class="lg-block-head" style="margin:0;">
+          <span class="lg-block-type-chip">↪ 跳转</span>
+          <span class="lg-pill clickable" data-jump-lbl="${esc(node.target || "")}">→ *${esc(node.target || "(未指定)")}</span>
+        </div>
+      `;
+    }
+    if (node.type === "wait") {
+      return `
+        <div class="lg-block-head" style="margin:0;">
+          <span class="lg-block-type-chip">⏱ 等待</span>
+          <span class="lg-pill">${esc(node.mode || "timeout")}</span>
+          <span class="lg-pill">${esc(node.duration ?? node.ms ?? 0)}ms</span>
+        </div>
+      `;
+    }
+    if (node.type === "end") {
+      return `
+        <div class="lg-block-head" style="margin:0;">
+          <span class="lg-block-type-chip" style="color:var(--err);border-color:var(--err);">◎ 剧情结局</span>
+          <strong style="font-size:12.5px;color:var(--err);">${esc(node.title || node.endingId || "Ending")}</strong>
+          <span class="lg-pill" style="margin-left:auto;">${esc(node.endingId || "")}</span>
+        </div>
+      `;
+    }
+    return `<div class="lg-block-head" style="margin:0;"><span class="lg-block-type-chip">${esc(meta.label)}</span><span style="font-size:11.5px;color:var(--text-muted);">${esc(JSON.stringify(node).slice(0, 60))}</span></div>`;
+  }
+
+  function renderCardHtml(node, idx, prevNode, st) {
     const isSel = st.selectedIndex === idx;
     const isProg = getProgressIndex() === idx;
     const hasBp = store.hasBreakpoint(idx);
@@ -645,144 +803,7 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
         <button class="del" data-bact="del" data-bidx="${idx}" title="删除">×</button>
       </div>
     `;
-
-    let inner = "";
-    if (node.type === "say") {
-      inner = `
-        ${!isCont ? `
-          <div class="lg-say-header">
-            <span class="sw-char-dot" style="width:18px;height:18px;font-size:10px;background:${cc};margin:0;">${esc((node.speaker || node.charId || "?").slice(0, 1))}</span>
-            <span class="lg-speaker-badge" style="--char-color:${cc};">${esc(node.speaker || node.charId || "未命名角色")}</span>
-            ${node.voice ? `<span class="lg-pill">♪ ${esc(node.voice)}</span>` : ""}
-          </div>
-        ` : ""}
-        <textarea class="lg-inline-text" data-inline-idx="${idx}" data-inline-field="text" rows="1" placeholder="输入角色对白...（Enter 连续对白，Tab 插入指令）">${esc(node.text || "")}</textarea>
-      `;
-    } else if (node.type === "narrate") {
-      inner = `
-        <textarea class="lg-inline-text" data-inline-idx="${idx}" data-inline-field="text" rows="1" placeholder="输入旁白叙述...（Enter 新建段落，Tab 切换角色/指令）">${esc(node.text || "")}</textarea>
-      `;
-    } else if (node.type === "label") {
-      inner = `
-        <div class="lg-block-head" style="margin:0;">
-          <span class="lg-block-type-chip" style="color:var(--accent);border-color:var(--accent-border);">🏷 章节标签</span>
-          <strong style="font-family:var(--font-mono);font-size:13px;">*${esc(node.name || "")}</strong>
-        </div>
-      `;
-    } else if (node.type === "background") {
-      inner = `
-        <div class="lg-block-head" style="margin:0;">
-          <span class="lg-block-type-chip">${node.isCg ? "CG 画面" : "背景"}</span>
-          <strong style="font-size:12.5px;">${esc(node.src || node.color || "纯色舞台")}</strong>
-          <div class="lg-block-inline-meta">
-            ${node.diff ? `<span class="lg-pill">差分 ${esc(node.diff)}</span>` : ""}
-            <span class="lg-pill">${esc(node.source || "original")}</span>
-          </div>
-        </div>
-      `;
-    } else if (node.type === "transition") {
-      inner = `
-        <div class="lg-block-head" style="margin:0;">
-          <span class="lg-block-type-chip">转场</span>
-          <strong style="font-size:12.5px;">${esc(node.effect || "fade_in")}</strong>
-          ${node.src ? `<span style="font-size:12px;color:var(--text-muted);">${esc(node.src)}</span>` : ""}
-          <div class="lg-block-inline-meta">
-            <span class="lg-pill">${esc(node.duration ?? 0)}ms</span>
-            ${node.easing ? `<span class="lg-pill">${esc(node.easing)}</span>` : ""}
-          </div>
-        </div>
-      `;
-    } else if (node.type === "character" || node.type === "expression") {
-      const cname = st.story?.characters?.[node.charId]?.name || node.charId || "角色";
-      inner = `
-        <div class="lg-block-head" style="margin:0;">
-          <span class="lg-block-type-chip">${node.type === "character" ? "立绘" : "表情"}</span>
-          <span class="lg-speaker-badge" style="--char-color:${cc};">${esc(cname)}</span>
-          <div class="lg-block-inline-meta">
-            ${node.action ? `<span class="lg-pill">${esc(node.action)}</span>` : ""}
-            ${node.pos ? `<span class="lg-pill">${esc(node.pos)}</span>` : ""}
-            ${node.dress ? `<span class="lg-pill">${esc(node.dress)}</span>` : ""}
-            ${node.expression ? `<span class="lg-pill" style="color:var(--accent);">${esc(node.expression)}</span>` : ""}
-          </div>
-        </div>
-      `;
-    } else if (node.type === "audio" || node.type === "sound" || node.type === "voice") {
-      inner = `
-        <div class="lg-block-head" style="margin:0;">
-          <span class="lg-block-type-chip">${node.type === "audio" ? "BGM" : node.type === "sound" ? "SE" : "语音"}</span>
-          <span style="font-family:var(--font-mono);font-size:12px;">${esc(node.action || "play")} ${esc(node.src || "")}</span>
-          <div class="lg-block-inline-meta">
-            ${node.volume !== undefined ? `<span class="lg-pill">音量 ${node.volume}</span>` : ""}
-            ${node.loop ? `<span class="lg-pill">循环</span>` : ""}
-          </div>
-        </div>
-      `;
-    } else if (node.type === "choice") {
-      const opts = Array.isArray(node.options) ? node.options : [];
-      inner = `
-        <div class="lg-block-head">
-          <span class="lg-block-type-chip" style="color:var(--purple);">⑂ 选项分支</span>
-          <strong style="font-size:12.5px;">${esc(node.prompt || "请做出选择")}</strong>
-        </div>
-        <div class="lg-choice-items">
-          ${opts.map((o, oi) => `
-            <div class="lg-choice-row">
-              <span class="lg-choice-letter">${String.fromCharCode(65 + oi)}</span>
-              <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(o.text || "")}</span>
-              ${o.condition ? `<span class="badge badge-warn">条件</span>` : ""}
-              ${o.target ? `<span class="lg-pill clickable" data-jump-lbl="${esc(o.target)}">→ *${esc(o.target)}</span>` : ""}
-            </div>
-          `).join("")}
-        </div>
-      `;
-    } else if (node.type === "if") {
-      const brs = Array.isArray(node.branches) ? node.branches : [];
-      inner = `
-        <div class="lg-block-head" style="margin:0;">
-          <span class="lg-block-type-chip" style="color:var(--warn);">⑁ 条件分支</span>
-          <span style="font-size:12px;">${brs.length > 0 ? `${brs.length} 条规则` : "单条件判断"}</span>
-          <div class="lg-block-inline-meta">
-            ${brs.map((b, bi) => b.target ? `<span class="lg-pill clickable" data-jump-lbl="${esc(b.target)}">分支${bi + 1}→*${esc(b.target)}</span>` : "").join("")}
-            ${node.defaultTarget ? `<span class="lg-pill clickable" data-jump-lbl="${esc(node.defaultTarget)}">默认→*${esc(node.defaultTarget)}</span>` : ""}
-          </div>
-        </div>
-      `;
-    } else if (node.type === "set") {
-      inner = `
-        <div class="lg-block-head" style="margin:0;">
-          <span class="lg-block-type-chip">变量赋值</span>
-          <span style="font-family:var(--font-mono);font-size:12px;color:var(--info);">${esc(node.var || "")}</span>
-          <span style="font-family:var(--font-mono);font-size:12px;">${esc(node.op || "=")}</span>
-          <span style="font-family:var(--font-mono);font-size:12px;color:var(--gold);">${esc(node.valueVar ? `$${node.valueVar}` : JSON.stringify(node.value))}</span>
-        </div>
-      `;
-    } else if (node.type === "jump") {
-      inner = `
-        <div class="lg-block-head" style="margin:0;">
-          <span class="lg-block-type-chip">↪ 跳转</span>
-          <span class="lg-pill clickable" data-jump-lbl="${esc(node.target || "")}">→ *${esc(node.target || "(未指定)")}</span>
-        </div>
-      `;
-    } else if (node.type === "wait") {
-      inner = `
-        <div class="lg-block-head" style="margin:0;">
-          <span class="lg-block-type-chip">⏱ 等待</span>
-          <span class="lg-pill">${esc(node.mode || "timeout")}</span>
-          <span class="lg-pill">${esc(node.duration ?? node.ms ?? 0)}ms</span>
-        </div>
-      `;
-    } else if (node.type === "end") {
-      inner = `
-        <div class="lg-block-head" style="margin:0;">
-          <span class="lg-block-type-chip" style="color:var(--err);border-color:var(--err);">◎ 剧情结局</span>
-          <strong style="font-size:12.5px;color:var(--err);">${esc(node.title || node.endingId || "Ending")}</strong>
-          <span class="lg-pill" style="margin-left:auto;">${esc(node.endingId || "")}</span>
-        </div>
-      `;
-    } else {
-      inner = `<div class="lg-block-head" style="margin:0;"><span class="lg-block-type-chip">${esc(meta.label)}</span><span style="font-size:11.5px;color:var(--text-muted);">${esc(JSON.stringify(node).slice(0, 60))}</span></div>`;
-    }
-
+    const inner = renderCardInnerHtml(node, idx, isCont, st);
     return `
       <div class="${cls}" data-block-idx="${idx}" draggable="true" style="--char-color:${cc};">
         <div class="lg-block-gutter" data-bp-idx="${idx}" title="点击切换断点">
@@ -1000,7 +1021,7 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
     }
 
     // Cards view
-    const outline = buildScriptOutline(st.story);
+    const outline = getOutline();
     let indices = script.map((_, i) => i);
     if (st.activeSectionLabel) {
       const targetSec = outline.find((s) => s.label === st.activeSectionLabel);
@@ -1298,15 +1319,22 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
       const chars = Object.values(snap.currentCharacterStates || {});
       toolBodyEl.innerHTML = `
         <div style="font-size:11px;color:var(--text-dim);margin-bottom:5px;">在场立绘 (${chars.length})</div>
-        ${chars.map((c) => `
-          <div class="lg-prov-row">
-            <div>
-              <strong>${esc(c.name)}</strong> <span class="badge badge-muted">${esc(c.pos)}</span>
-              <div class="lg-prov-meta">服装: ${esc(c.dress)} · 表情: ${esc(c.expression)} · 缩放: ${c.scale}</div>
+        ${chars.map((c) => {
+          const srcInfo = snap.sources?.characters?.[c.charId];
+          return `
+            <div class="lg-prov-row">
+              <div>
+                <strong>${esc(c.name)}</strong> <span class="badge badge-muted">${esc(c.pos)}</span>
+                <div class="lg-prov-meta">服装: ${esc(c.dress)} · 表情: ${esc(c.expression)} · 缩放: ${Math.round(clampScale(c.scale, 1) * 100)}%</div>
+              </div>
+              ${srcInfo ? `<button class="lg-prov-target" data-stage-jump="${srcInfo.nodeIndex}" title="定位到来源块">⌖</button>` : ""}
             </div>
-          </div>
-        `).join("") || '<div class="empty-hint" style="padding:10px;">当前无立绘</div>'}
+          `;
+        }).join("") || '<div class="empty-hint" style="padding:10px;">当前无立绘</div>'}
       `;
+      toolBodyEl.querySelectorAll("[data-stage-jump]").forEach((b) => {
+        b.addEventListener("click", () => focusNode(Number(b.dataset.stageJump), true));
+      });
     } else if (po.toolTab === "sources") {
       const rows = [];
       if (snap.sources.background) {
@@ -1376,6 +1404,7 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
     if (reason === "layoutDrag" || reason === "viewportPan" || reason === "catalog" || reason === "assets" || reason === "favorites" || reason === "recent") return;
     if (reason === "inlineEdit") return;
     if (reason === "customAssets" || reason === "storyMeta") {
+      invalidateOutlineCache();
       if (!outlineEl.contains(document.activeElement)) renderOutline();
       schedulePreviewRender(false);
       return;
@@ -1395,6 +1424,21 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
           const sp = row.querySelector(".lg-speaker-badge");
           if (sp && sp.textContent !== (curNode.speaker || curNode.charId || "未命名角色")) {
             sp.textContent = curNode.speaker || curNode.charId || "未命名角色";
+          }
+        } else if (row && curNode.type !== "narrate") {
+          const cardEl = row.querySelector(".lg-block-card");
+          const acts = cardEl?.querySelector(".lg-block-actions");
+          if (cardEl && acts) {
+            const temp = document.createElement("div");
+            temp.innerHTML = renderCardInnerHtml(curNode, idx, false, store.state);
+            temp.querySelectorAll("[data-jump-lbl]").forEach((pill) => {
+              pill.addEventListener("click", (e) => {
+                e.stopPropagation();
+                jumpToLabel(pill.dataset.jumpLbl);
+              });
+            });
+            while (cardEl.firstChild && cardEl.firstChild !== acts) cardEl.removeChild(cardEl.firstChild);
+            while (temp.firstChild) cardEl.insertBefore(temp.firstChild, acts);
           }
         }
         const proseRow = blockScrollEl.querySelector(`[data-prose-idx="${idx}"]`);
@@ -1428,13 +1472,18 @@ export function mountScriptWorkspace(rootEl, store, actions, mountInspectorFn) {
       return;
     }
     if (reason === "selection") {
-      // Update highlight in place without losing textarea focus if same card click
+      // Update highlight in place without losing textarea focus or rebuilding outline DOM
       updateHighlightClassesInPlace();
-      renderOutline();
+      const outline = getOutline();
+      const activeSec = findSectionForIndex(outline, store.state.selectedIndex ?? 0);
+      outlineEl.querySelectorAll(".sw-sec-item").forEach((el) => {
+        el.classList.toggle("active", Boolean(activeSec && Number(el.dataset.secStart) === activeSec.startIndex));
+      });
       renderDocBar();
       schedulePreviewRender(false);
       return;
     }
+    invalidateOutlineCache();
     editingProseIdx = null;
     editingProseOriginal = "";
     renderAll(reason === "storyLoaded");

@@ -378,6 +378,38 @@ class TestCustomImportAndPerf(unittest.TestCase):
                 if p.exists():
                     p.unlink()
 
+    def test_08_asset_api_caches_and_dead_files_removed(self) -> None:
+        from editor.server import asset_api
+
+        idx1 = asset_api.get_catalog_path_index()
+        idx2 = asset_api.get_catalog_path_index()
+        self.assertIs(idx1, idx2)
+        self.assertGreater(len(idx1), 500)
+
+        with tempfile.TemporaryDirectory() as td:
+            meta_p = Path(td) / "meta.json"
+            asset_api._save_custom_meta({"schemaVersion": 1, "items": {"a.png": {"displayName": "v1"}}, "characters": {}}, meta_p)
+            m1 = asset_api._load_custom_meta(meta_p)
+            self.assertEqual(m1["items"]["a.png"]["displayName"], "v1")
+            # Mutate returned copy and confirm cache is isolated
+            m1["items"]["a.png"]["displayName"] = "mutated"
+            m2 = asset_api._load_custom_meta(meta_p)
+            self.assertEqual(m2["items"]["a.png"]["displayName"], "v1")
+            # Overwrite via _save_custom_meta and verify immediate refresh
+            asset_api._save_custom_meta({"schemaVersion": 1, "items": {"a.png": {"displayName": "v2"}}, "characters": {}}, meta_p)
+            m3 = asset_api._load_custom_meta(meta_p)
+            self.assertEqual(m3["items"]["a.png"]["displayName"], "v2")
+
+        dead_files = [
+            "editor/frontend/components/asset_browser.js",
+            "editor/frontend/components/diagnostics_panel.js",
+            "editor/frontend/components/toolbar.js",
+            "editor/frontend/js/asset_browser.js",
+            "editor/frontend/js/preview/preview_controls.js",
+        ]
+        for rel in dead_files:
+            self.assertFalse((PROJECT_ROOT / rel).exists(), f"Dead file should be removed: {rel}")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

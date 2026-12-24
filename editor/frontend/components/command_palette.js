@@ -1,12 +1,5 @@
 // Global Quick Search / Command Palette (Ctrl+K)
-
-function esc(s) {
-  return String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
+import { esc } from "../js/utils.js";
 
 export function mountCommandPalette(store, actions) {
   const backdrop = document.getElementById("cmd-palette-backdrop");
