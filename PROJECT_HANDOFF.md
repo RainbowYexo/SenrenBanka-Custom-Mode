@@ -175,6 +175,7 @@ D:\Projects\Senrenbanka/
 
 | 测试套 | 日志路径 | 结果 |
 | :--- | :--- | :--- |
+| 自动化综合测试（`v0.7.0` + 游戏内全套官方 UI：4 JS + 7 Python 套） | `editor/tests/` | **85/85 PASS**（Python `53/53` + Node.js `32/32`） |
 | 自动化综合测试（`v0.7.0`：4 JS + 6 Python 套） | `editor/tests/` | **80/80 PASS**（Python `48/48` + Node.js `32/32`） |
 | 自动化综合测试（`v0.6.0`：4 JS + 6 Python 套） | `editor/tests/` | **77/77 PASS**（Python `47/47` + Node.js `30/30`） |
 | 阶段 5-5 自动化综合测试（3 JS + 5 Python 套） | `editor/tests/stage5_step5_test.log` | **54/54 PASS** |

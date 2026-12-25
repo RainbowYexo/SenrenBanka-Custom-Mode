@@ -2,6 +2,27 @@
 
 本项目遵循基于阶段迭代的变更记录规范。所有条目均以实际源码、配置与测试日志为依据。
 
+### [2026-12-25] 补齐游戏内官方快捷栏全部 21 项功能、流程图、系统设置与语音收藏夹
+### Added
+- **新增 5 个实机引擎模块**（UTF-16LE BOM、零官方资源提取、零硬编码路径，用户数据独立存于 `SenrenBankaCustomMod/saves/`）：
+  - `SenrenBankaCustomMod/engine/UserSettingsManager.tjs`：持久化用户设置（主/BGM/SE/语音音量、静音、文字速度、自动间隔、快进未读、已读变色、对话框透明度、章节角标、自动/快进标识、快捷栏锁定及按钮显隐），原子写入 `saves/user_settings.json`。
+  - `SenrenBankaCustomMod/engine/FavVoiceManager.tjs`：语音/台词收藏夹管理（最多 120 条 = 10 页 × 12 格，自动去重），原子写入 `saves/fav_voices.json`。
+  - `SenrenBankaCustomMod/engine/JumpHistoryManager.tjs`：200 帧内存快照栈 + 持久化 `saves/<storyId>/flowchart_progress.json` 流程图进度；驱动 **`|<` 上一句**、**`|<<` 上一场景**、**`<|` 上一选项**、**`<<` 快速回退**、**`>>|` 下一场景**、**`|>` 下一选项** 与 Backlog `@jump`。
+  - `SenrenBankaCustomMod/engine/FlowchartOverlay.tjs`：官方和风横向剧情流程图（运行时动态解析 `uipsd/cn/flowchart_cn.pimg`）；自动从 `story.script[]` 构建章节/分支/结局拓扑与状态（当前/已读/未解锁），支持拖拽平移、方向键/滚轮浏览、`100%`/`75%` 缩放、`定位当前`、底部详情条及点击已读节点二次确认跳转。
+  - `SenrenBankaCustomMod/engine/SystemOverlays.tjs`：含 `SystemConfigOverlayClass`（`uipsd/cn/sys_base_cn.pimg` 四标签设置面板：声音/文本与播放/画面与界面/系统与剧本，含实时滑块与切换剧本/回标题/恢复默认二次确认）、`FavVoiceOverlayClass`（`uipsd/cn/sl_fvoice_cn.pimg` 4×3 分页语音收藏夹）、`QuickMenuCustomOverlayClass`（19 项底部按钮实时显隐自定义）与 `VolumePopupClass`（底部音量图标上方垂直滑块弹窗）。
+- **新增自动化回归测试** `editor/tests/test_ingame_ui_completeness.py`（5 项）：审计全部 `.tjs` 编码/语法/括号平衡/零硬编码路径、`21` 项快捷栏按钮零占位全接线、新模块加载释放与存档缩略图排除列表。
+### Changed & Fixed
+- `SenrenBankaCustomMod/engine/OriginalUiRenderer.tjs`：
+  - 新增全局动态 `PSBFile` 索引与提取辅助函数（`_scmPsdBuildIndex` / `_scmPsdFindLayer` / `_scmPsdExtractByIndex`）。
+  - 补齐并激活底部官方快捷栏**全部 21 项按钮**（移除全部 `(未接入)` / `noop_prev` / `noop_next` / `noop_flow` 占位），支持锁定/移至底部自动隐藏、自定义显隐并右对齐重排、动态对话框透明度、章节角标开关与 `AUTO`/`SKIP >>`/`<< BACK` 状态角标。
+  - 补齐 Backlog 每条记录的 `@jump`、`@fav`（收藏高亮切换）与底部 `@flowchart` 按钮及滚轮/键盘滚动；支持 `sl_qlod_cn.pimg` 与存读档底栏跳转语音收藏夹；将 `openConfirm()` 泛化支持自定义回调并将层级提升至 `850` 覆盖全部模态面板。
+- `SenrenBankaCustomMod/engine/AudioManager.tjs`、`DialogueManager.tjs`、`RenderAdapter.tjs`、`SaveManager.tjs`：增加实时用户混音器倍率、已读变色开关与 `snapshotId`、根层鼠标移动/滚轮钩子及全部新覆盖层缩略图排除项。
+- `SenrenBankaCustomMod/scripts/main.tjs`：完整加载、初始化、接线与释放上述全部模块，打通全部 21 项快捷栏交互、滚轮上打开历史记录、方向键平移流程图与 `Esc`/右键分层关闭优先级链。
+### Tested
+- 自动化测试套件：**85/85 PASS**（Python `53/53 OK` + Node.js `32/32 PASS`）。
+- 干净交付包审计：`python tools/build_release_package.py --version 0.7.0` → `ok: true`（`106` 文件、`2.709 MB`，零违禁/私密/硬编码路径命中）。
+- **注意**：需重启一次正在运行的《千恋＊万花》后，全部新增与更新的 `.tjs` 模块才会在实机内存中生效。
+
 ## [0.7.0] - 2026-12-25（删除剧本 UI、实机多剧本选择菜单、角色缩放修复、检查器重构与性能优化）
 
 ### Added
