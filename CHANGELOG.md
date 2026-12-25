@@ -2,6 +2,24 @@
 
 本项目遵循基于阶段迭代的变更记录规范。所有条目均以实际源码、配置与测试日志为依据。
 
+### [2026-12-25] 游戏内官方 UI 1:1 像素级复刻重构（流程图、8 页系统设置、语音收藏夹、快捷读档/弹窗、按钮自定义与状态角标）
+### Changed & Fixed
+- **`SenrenBankaCustomMod/engine/OriginalUiRenderer.tjs`**：
+  - 修复 `_scmPsdBuildIndex()` 原点偏移计算（纳入全部 `layerType == 0` 图层包围盒，`originX`/`originY` 精确对齐 `PSDLayer` 原生坐标系），并为 `_scmPsdExtractByIndex()` 引入**严格同级图层隔离**（开启祖先分组后显式隐藏同组兄弟层，彻底根除 `_slider_s/100`、`_num/000`、`@data:none`、`@chapter_bg:defo` 等残影透出）。
+  - 新增 `_scmPsdExtractCanvasRect` / `_scmPsdExtractCanvasMulti` / `_scmPsdExtractTriState(..., swapDefoOn)` / `_scmCompositeSpriteOn` 与可复用 `_SCMOfficialSlider`（支持横向/纵向原版樱花滑块）。
+  - 状态角标改为真实 `image/sys/autoskipmark.png`（`96×144`，锚点 `(1544, 975)`，按 `autoskipmark.asd` 精确切帧）；`sl_qlod_cn.pimg` 快速读档面板移除手绘橙条与 `Q/A` 徽章；新增 `showQuickSavePopup()` 复用 `uipsd/qload_popup.pimg`（`252×228`）。
+- **`SenrenBankaCustomMod/engine/FlowchartOverlay.tjs`**：按 `uipsd/cn/flowchart_cn.pimg` + `flowchart.func` 1:1 重构为**官方纵向流程图**（深梅麻叶底纹、左侧朱红洒金详情框 `@cont_bg/data_bg`、中央 `scroll:rect (480,121,960×863)` 章节条/`@chapter_bg`/`@c_select`/`@c_special`/`@break`/`@new`、右侧 7 路线标签与实时缩略图、纵向樱花滚动条与底部 `@backlog`/`@back`），修复 `@new` 徽章误入 `nodeBtns` 导致 `Member "nodeData" does not exist` 的问题。
+- **`SenrenBankaCustomMod/engine/SystemOverlays.tjs`**：
+  - `SystemConfigOverlayClass`：1:1 复刻 `sys_base_cn.pimg` 顶栏 8 枚六边形标签与 `sys_page0..7_cn.pimg` 全部 8 页官方控件（`.func` 极性反转 `swapDefoOn=true`、`_SCMOfficialSlider` + 深褐色 `0x442200` `@num_bg` 数值、Page 3 实时透明对话框预览、Page 4 12 位角色立绘与音频滑块并修复 `_bt_mid` 键名、Page 5 全部 18 对确认弹窗开关、Page 6 鼠标手势 20 图标与精准槽位 `(334,314)`、Page 7 `_key_cont_bg` 与 25 组键位显示）。
+  - `FavVoiceOverlayClass`：1:1 复刻 `sl_fvoice_cn.pimg`（补齐 `data_l` 左侧紫金框、顶栏翻页与 `@delete`、左下 4 键播放控制、悬停不丢字的子层卡片覆盖与角色水印、`@save/@load/@qload/@back` 底栏）。
+  - `QuickMenuCustomOverlayClass`：1:1 复刻 `touchuiconf_cn.pimg` + `image/sys/touchicon_*.png`（深梅外框底色、顶部 20 格预览栏、10×2 图标开关网格与底部帮助提示）。
+  - `VolumePopupClass`：1:1 复刻 `uipsd/quickmenu.pimg` `_volume/@slider:*` 垂直樱花滑块（`48×115`，零黑框）。
+- **`SenrenBankaCustomMod/engine/UserSettingsManager.tjs` & `SenrenBankaCustomMod/scripts/main.tjs`**：补齐 `showSpeakerFace`、`showSaveThumbs`、`showUnreadFlowchart` 与 18 项 `confirmPrefs`；接线 `onOpenBacklog`、`onStopVoice`、`showQuickSavePopup` 及存取档二次确认开关。
+### Tested
+- **Steam 实机 KiriKiriZ 15 张 `1920×1080` 截图逐帧对比官方 `.pimg` 蓝图全部通过**（`quickmenu`+音量+`SKIP>>`、`flowchart`、`sys_page0..7` 全部 8 页、`fav_voice`、`quick_load`、`qload_popup`、`touchuiconf`、`backlog`；零 `[ERROR]`/`[UNCAUGHT]`/`[WARN]`；关闭后 `alloc=21 free=21 active=0`；`senrenbanka.cfu` SHA-256 精确还原）。
+- **自动化测试套件**：**85/85 PASS**（Python `53/53 OK` + Node.js `32/32 PASS`）。
+- **干净交付包审计**：`python tools/build_release_package.py --version 0.7.0` → `ok: true`（`106` 文件、`2.862 MB`，零违禁/私密/硬编码路径命中）。
+
 ### [2026-12-25] 补齐游戏内官方快捷栏全部 21 项功能、流程图、系统设置与语音收藏夹
 ### Added
 - **新增 5 个实机引擎模块**（UTF-16LE BOM、零官方资源提取、零硬编码路径，用户数据独立存于 `SenrenBankaCustomMod/saves/`）：
