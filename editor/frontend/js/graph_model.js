@@ -1,7 +1,7 @@
 // Pure-JS Graph Model & Runtime<->Editor Mapping for SenrenBanka Story Editor (Stage 5-2)
 // Zero DOM dependencies — unit-testable directly via `node --test`.
 
-export const EDITOR_VERSION = "0.6.0";
+export const EDITOR_VERSION = "0.7.0";
 
 export const EDITOR_POLLUTION_KEYS = [
   "position",

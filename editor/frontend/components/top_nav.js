@@ -129,10 +129,16 @@ export function mountTopNav(headerEl, statusBarEl, store, actions) {
     headerEl.querySelector("#lg-proj-menu-btn")?.addEventListener("click", (e) => {
       e.stopPropagation();
       const storiesHtml = (st.stories || []).map((s) => `
-        <button class="lg-dd-item" data-open-sid="${esc(s.id)}">
-          <span>${s.id === st.storyId ? "● " : ""}${esc(s.id)} — ${esc(s.title)}</span>
-        </button>
+        <div class="lg-dd-row">
+          <button class="lg-dd-item" data-open-sid="${esc(s.id)}">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${s.id === st.storyId ? "● " : ""}${esc(s.id)} — ${esc(s.title)}</span>
+          </button>
+          ${s.id !== "demo"
+            ? `<button class="lg-dd-del" data-del-sid="${esc(s.id)}" title="删除剧情 ${esc(s.id)}">🗑</button>`
+            : `<span class="lg-dd-lock" title="内置演示剧本受保护">锁</span>`}
+        </div>
       `).join("");
+      const canDelCur = Boolean(st.storyId && st.storyId !== "demo");
       showDropdown(e.currentTarget, `
         <div class="lg-dd-title">切换剧情项目</div>
         ${storiesHtml || '<div style="padding:6px 9px;font-size:11px;color:var(--text-dim);">无可用剧情</div>'}
@@ -140,6 +146,7 @@ export function mountTopNav(headerEl, statusBarEl, store, actions) {
         <button class="lg-dd-item" data-pm-act="new"><span>＋ 新建剧情项目</span></button>
         <button class="lg-dd-item" data-pm-act="dup"><span>⧉ 复制为独立副本</span></button>
         <button class="lg-dd-item" data-pm-act="reload"><span>↻ 重新加载当前项目</span></button>
+        <button class="lg-dd-item lg-dd-item-danger" data-pm-act="delete" ${canDelCur ? "" : 'disabled title="内置演示剧本 demo 受保护，不可删除"'}><span>🗑 删除当前剧情项目</span></button>
         <div class="lg-dd-sep"></div>
         <button class="lg-dd-item" data-pm-act="import"><span>↓ 导入 JSON</span></button>
         <button class="lg-dd-item" data-pm-act="export"><span>↑ 导出纯运行时 UTF-8 BOM JSON</span></button>
@@ -151,13 +158,22 @@ export function mountTopNav(headerEl, statusBarEl, store, actions) {
             actions.openStory(b.dataset.openSid);
           });
         });
+        dd.querySelectorAll("[data-del-sid]").forEach((b) => {
+          b.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            closeDropdown();
+            actions.showDeleteStoryModal?.(b.dataset.delSid);
+          });
+        });
         dd.querySelectorAll("[data-pm-act]").forEach((b) => {
           b.addEventListener("click", () => {
+            if (b.disabled) return;
             closeDropdown();
             const a = b.dataset.pmAct;
             if (a === "new") actions.showNewStoryModal();
             else if (a === "dup") actions.showDuplicateStoryModal();
             else if (a === "reload") actions.reloadCurrent();
+            else if (a === "delete") actions.showDeleteStoryModal?.(st.storyId);
             else if (a === "import") actions.triggerImport();
             else if (a === "export") actions.exportStoryJson();
             else if (a === "validate") actions.runValidate();
@@ -199,7 +215,7 @@ export function mountTopNav(headerEl, statusBarEl, store, actions) {
         <button id="sb-btn-engine" class="lg-sb-btn" title="${esc(st.previewBridge?.reason || "点击打开引擎与 MOD 设置")}"><span class="lg-sb-dot ${bridgeDotCls}"></span>${esc(bridgeLabel)}${st.officialStatus?.synced ? ` · 官方素材 ${st.officialStatus.verifiedPathCount}` : ""}</button>
         <button id="sb-btn-settings" class="lg-sb-btn">外观: ${st.uiPrefs?.themeMode === "light" ? "浅色" : st.uiPrefs?.themeMode === "system" ? "跟随系统" : "深色"}</button>
         <button id="sb-btn-test" class="lg-sb-btn">Steam 实机测试</button>
-        <span style="font-family:var(--font-mono);color:var(--text-dim);">v0.6.0</span>
+        <span style="font-family:var(--font-mono);color:var(--text-dim);">v0.7.0</span>
       </div>
     `;
     statusBarEl.querySelector("#sb-btn-engine")?.addEventListener("click", () => {

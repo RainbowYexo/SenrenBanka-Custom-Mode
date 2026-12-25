@@ -1981,6 +1981,22 @@ textarea { resize: vertical; line-height: 1.5; }
   cursor: pointer; text-align: left;
 }
 .lg-dd-item:hover { background: var(--accent-soft); color: var(--accent); }
+.lg-dd-item:disabled { opacity: 0.42; cursor: not-allowed; }
+.lg-dd-item:disabled:hover { background: transparent; color: var(--text); }
+.lg-dd-item-danger { color: var(--err); }
+.lg-dd-item-danger:hover:not(:disabled) { background: rgba(244, 63, 94, 0.14); color: var(--err); }
+.lg-dd-row { display: flex; align-items: center; gap: 3px; }
+.lg-dd-row .lg-dd-item { flex: 1; min-width: 0; }
+.lg-dd-del {
+  flex: 0 0 auto; width: 26px; height: 26px; border: none; border-radius: 5px;
+  background: transparent; color: var(--text-dim); font-size: 12px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.lg-dd-del:hover { background: rgba(244, 63, 94, 0.16); color: var(--err); }
+.lg-dd-lock {
+  flex: 0 0 auto; font-size: 10px; color: var(--text-dim); padding: 1px 5px;
+  border: 1px solid var(--border); border-radius: 4px;
+}
 .lg-dd-sep { height: 1px; background: var(--border); margin: 4px 2px; }
 .lg-dd-title { font-size: 10px; color: var(--text-dim); padding: 4px 9px 2px; font-weight: 600; }
 

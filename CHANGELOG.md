@@ -2,6 +2,28 @@
 
 本项目遵循基于阶段迭代的变更记录规范。所有条目均以实际源码、配置与测试日志为依据。
 
+## [0.7.0] - 2026-12-25（删除剧本 UI、实机多剧本选择菜单、角色缩放修复、检查器重构与性能优化）
+
+### Added
+- **删除自定义剧情项目 UI**（复用已有 `DELETE /api/stories/<id>`）：
+  - `editor/frontend/js/app.js`：新增 `showDeleteStoryModal(storyId)` 二次确认弹窗，永久删除 `stories/<id>/` 并从 `manifest.json` 注销；删除当前打开的剧本后自动切换至 `demo`（或剩余首项）；严格保护内置 `demo` 不可删除。
+  - `editor/frontend/components/top_nav.js` & `editor/frontend/css/editor.css`：左上角项目菜单的每个非 `demo` 项目右侧新增删除图标按钮，下方管理区新增「删除当前剧情项目」入口（`demo` 显示「锁」并禁用）。
+  - `editor/frontend/components/settings_workspace.js`：「项目设置」页签新增「危险操作 · 删除当前剧情项目」卡片（`demo` 只读保护禁用）。
+- **实机自定义模式多剧本选择菜单**（此前提交 `84fe0c5`）：`SenrenBankaCustomMod/scripts/main.tjs` 新增 `_SCMStoryPickerBtnLayer` / `_SCMStoryPickerOverlay`，改为通过 `manifest.json` 加载全部启用剧本，支持键盘选择/翻页、鼠标悬停/点击及 `Esc`/右键返回标题。
+
+### Changed & Fixed
+- **角色缩放全链路修复、检查器重构、死代码清理与前后端性能优化**（此前提交 `04f6d6e`）：
+  - 自定义立绘按舞台高度 `86%` 归一化并夹紧缩放、`offsetY` 等比缩放、隐藏重置临时覆盖；
+  - 检查器升级为紧凑头栏 + 分段按钮 + 滑块/数字/预设缩放控件 + 服装/表情快捷胶囊 + 可折叠高级区，修复 `say` 节点误污染；
+  - 删除 5 个零引用早期前端文件、新增 `editor/frontend/js/utils.js`、清理死状态；
+  - 前端缓存大纲与增量刷新、后端 `asset_api.py` 增加 `mtime_ns` 与图片宽高缓存。
+- **全仓版本号统一升级至 `0.7.0`**：同步 `EDITOR_VERSION`（前后端）、`config/mod.json`、`startup.tjs`、`main.tjs`、`AssetPreviewBridge.tjs`、`run_preview_bridge.tjs`、`build_release_package.py`、前端标题/底栏/设置页、测试断言与文档。
+
+### Tested
+- 自动化测试套件：**80/80 PASS**（Node.js `32/32` + Python `48/48`）。
+- 干净交付包审计：`python tools/build_release_package.py --version 0.7.0` → `ok: true`。
+- 真实浏览器 E2E QA（`http://127.0.0.1:18450/`，`0` 控制台错误、`0` HTTP ≥ 400）：验证项目菜单与设置页 `demo` 保护、复制并删除临时剧本 `_qa_del_v070` 二次确认与自动切回 `demo`。
+
 ## [0.6.0] - 2026-12-23（LetsGal Studio 重构、自动内嵌桥接、全量官方素材解锁、自定义素材/角色拆分、`<1s` 缩略图管线与稿纸双色高亮）
 
 > 本次版本汇总自 `0.5.5` 以来全部演进内容，并统一将引擎、编辑器、测试与交付包版本号升级至 `0.6.0`。

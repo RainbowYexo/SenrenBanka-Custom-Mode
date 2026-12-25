@@ -201,7 +201,7 @@ def build_package(version: str, out_dir: Path) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build SenrenBanka Custom Mode release package")
-    parser.add_argument("--version", default="0.6.0", help="Release version string")
+    parser.add_argument("--version", default="0.7.0", help="Release version string")
     parser.add_argument("--out", default="", help="Output directory path")
     args = parser.parse_args()
 

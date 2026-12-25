@@ -230,6 +230,18 @@ export function mountSettingsWorkspace(rootEl, store, actions) {
           </div>
           <button id="st-proj-save" class="btn btn-primary" style="margin-top:6px;">应用项目元信息</button>
         </div>
+        <div class="st-sec-title" style="color:var(--err);">危险操作</div>
+        <div class="st-card">
+          <div class="st-row">
+            <div>
+              <div class="st-row-label">删除当前剧情项目</div>
+              <div class="st-row-desc">${s.id === "demo"
+                ? "内置演示剧本 demo 受保护，不可删除。"
+                : `永久删除 stories/${esc(s.id)}/ 目录并从 manifest.json 注销，操作不可恢复。`}</div>
+            </div>
+            <button id="st-proj-delete" class="btn btn-sm btn-danger" ${s.id === "demo" ? "disabled" : ""}>🗑 删除剧本</button>
+          </div>
+        </div>
       ` : `<div class="empty-hint">未打开剧情项目</div>`;
     } else if (sv === "shortcuts") {
       const rows = [
@@ -261,7 +273,7 @@ export function mountSettingsWorkspace(rootEl, store, actions) {
           <div style="color:var(--text-muted);font-size:12px;margin-bottom:10px;">适配 Steam 正版《千恋＊万花》(Kirikiri Z 1.2.0.3 / TJS2 2.4.28) · 双文件隔离 · 零官方素材提取</div>
           <table class="data-table">
             <tbody>
-              <tr><td style="width:160px;color:var(--text-muted);">服务版本</td><td style="font-family:var(--font-mono);">${esc(healthInfo?.version || "0.6.0")}</td></tr>
+              <tr><td style="width:160px;color:var(--text-muted);">服务版本</td><td style="font-family:var(--font-mono);">${esc(healthInfo?.version || "0.7.0")}</td></tr>
               <tr><td style="color:var(--text-muted);">工作区目录</td><td style="font-family:var(--font-mono);word-break:break-all;">${esc(healthInfo?.workspaceRoot || "--")}</td></tr>
               <tr><td style="color:var(--text-muted);">Steam 游戏目录（只读）</td><td style="font-family:var(--font-mono);word-break:break-all;">${esc(healthInfo?.steamGameDir || "未探测到")}</td></tr>
               <tr><td style="color:var(--text-muted);">临时预览 IPC</td><td style="font-family:var(--font-mono);word-break:break-all;">${esc(healthInfo?.ipcDir || "--")}</td></tr>
@@ -348,6 +360,11 @@ export function mountSettingsWorkspace(rootEl, store, actions) {
         s.startLabel = rootEl.querySelector("#st-proj-start").value;
       }, "更新项目元信息");
       actions.toast("项目元信息已更新（Ctrl+S 保存到磁盘）", "ok");
+    });
+    rootEl.querySelector("#st-proj-delete")?.addEventListener("click", () => {
+      if (store.state.storyId && store.state.storyId !== "demo") {
+        actions.showDeleteStoryModal?.(store.state.storyId);
+      }
     });
   }
 

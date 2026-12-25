@@ -1,4 +1,4 @@
-// Main bootstrap for SenrenBanka Studio (LetsGal Studio Workbench UI, v0.6.0)
+// Main bootstrap for SenrenBanka Studio (LetsGal Studio Workbench UI, v0.7.0)
 import { api } from "./api.js";
 import { getNodeLabels, sanitizeExportStory } from "./graph_model.js";
 import { createStore } from "./store.js";
@@ -603,6 +603,63 @@ function showDuplicateStoryModal() {
   });
 }
 
+function showDeleteStoryModal(storyId = null) {
+  const targetId = String(storyId || store.state.storyId || "").trim();
+  if (!targetId) {
+    toast("当前没有可删除的剧情项目", "warn");
+    return;
+  }
+  if (targetId === "demo") {
+    toast("内置演示剧本 demo 受保护，不可删除", "warn");
+    return;
+  }
+  const meta = (store.state.stories || []).find((s) => s.id === targetId);
+  const displayTitle = meta?.title || (store.state.storyId === targetId ? store.state.story?.title : "") || targetId;
+  openModal(`
+    <h3 class="modal-title" style="color:var(--err);">删除自定义剧情项目</h3>
+    <p style="font-size:12.5px;color:var(--text);line-height:1.55;margin:0 0 8px 0;">
+      确定要永久删除剧情 <strong>${esc(displayTitle)}</strong>（<code>${esc(targetId)}</code>）吗？
+    </p>
+    <p style="font-size:11.5px;color:var(--text-muted);line-height:1.5;margin:0;">
+      此操作将删除 <code>SenrenBankaCustomMod/stories/${esc(targetId)}/</code> 目录及其中的剧本、布局与备份，并从 <code>manifest.json</code> 注销，<strong>不可恢复</strong>。
+    </p>
+    <div class="modal-footer">
+      <button id="modal-cancel" class="btn">取消</button>
+      <button id="modal-del-story-ok" class="btn btn-danger">确认永久删除</button>
+    </div>
+  `);
+  modalDialog.querySelector("#modal-cancel").addEventListener("click", closeModal);
+  modalDialog.querySelector("#modal-del-story-ok").addEventListener("click", async () => {
+    const okBtn = modalDialog.querySelector("#modal-del-story-ok");
+    if (okBtn) okBtn.disabled = true;
+    try {
+      await api.deleteStory(targetId);
+      closeModal();
+      const deletingCurrent = store.state.storyId === targetId;
+      await refreshStoryList();
+      if (deletingCurrent) {
+        if (store.state.stories.length > 0) {
+          const fallback = store.state.stories.find((s) => s.id === "demo") || store.state.stories[0];
+          await openStory(fallback.id);
+        } else {
+          store.state.storyId = "";
+          store.state.story = null;
+          store.state.editor = null;
+          store.state.validation = null;
+          store.state.selectedIndices = [];
+          store.emit("storyLoaded");
+        }
+      } else {
+        store.emit("storyMeta");
+      }
+      toast(`已删除剧情：${targetId}`, "ok");
+    } catch (err) {
+      if (okBtn) okBtn.disabled = false;
+      toast(`删除失败：${err.message}`, "error");
+    }
+  });
+}
+
 function showDeleteImpactModal(indices, refs) {
   const { labels } = getNodeLabels(store.state.story);
   const idxSet = new Set(indices);
@@ -791,6 +848,7 @@ const actions = {
   openCommandPalette: () => palette?.open(),
   showNewStoryModal,
   showDuplicateStoryModal,
+  showDeleteStoryModal,
   showDeleteImpactModal,
   showGameTestModal,
   exportStoryJson,
